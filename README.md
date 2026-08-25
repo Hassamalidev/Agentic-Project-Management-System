@@ -26,14 +26,33 @@ cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(64))"    # → SECRET_KEY
 .venv/Scripts/python -m alembic upgrade head
 .venv/Scripts/python -m app.cli.manage seed
+.venv/Scripts/python -m app.cli.manage seed-demo        # optional, see below
 .venv/Scripts/python -m uvicorn app.main:app --port 8010 --reload
 
 cd ../frontend && npm install && npm run dev           # http://localhost:5173
 ```
 
-Register at http://localhost:5173/register. `EMAIL_BACKEND=console` prints
-verification, reset and invite links to the backend's stdout — no email provider
-needed to exercise the full flow.
+### Signing in
+
+`seed-demo` creates a worked example — one organization, an account per role,
+and a project with a populated board, two epics and three sprints. Password for
+every account is `demo-password-2026`:
+
+| Sign in as | What that role sees |
+|---|---|
+| `admin@example.com` | Everything in the organization — but **no HR data** |
+| `pm@example.com` | Runs the project: plans sprints, staffs the team |
+| `dev@example.com` | Reads the whole board, can move only **their own** cards |
+| `client@example.com` | Read-only, their project only, no directory or costs |
+| `hr@example.com` | **No projects at all** — HR is isolated by the matrix |
+
+Signing in as the Developer and then the Client on the same board is the fastest
+way to see the permission model doing real work. Re-run with `--reset` to
+rebuild the demo organization from scratch.
+
+Prefer starting empty? Register at http://localhost:5173/register instead.
+`EMAIL_BACKEND=console` prints verification, reset and invite links to the
+backend's stdout — no email provider needed to exercise the full flow.
 
 > **Windows:** `--reload` is required. uvicorn only selects the event loop
 > psycopg's async mode accepts when it is supervising a subprocess. Render runs

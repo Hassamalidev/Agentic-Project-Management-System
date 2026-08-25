@@ -193,6 +193,7 @@ cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(64))"   # paste into SECRET_KEY
 .venv/Scripts/python -m alembic upgrade head
 .venv/Scripts/python -m app.cli.manage seed
+.venv/Scripts/python -m app.cli.manage seed-demo   # optional worked example
 .venv/Scripts/python -m uvicorn app.main:app --port 8010 --reload
 
 # 3. Frontend
@@ -204,6 +205,23 @@ npm run dev            # http://localhost:5173
 Open http://localhost:5173 and register. `EMAIL_BACKEND=console` prints
 verification, reset and invite links to the backend's stdout — copy them from
 there.
+
+### The demo organization
+
+`seed-demo` builds one organization with an account per role and a project with
+a populated board, so the permission model can be compared side by side rather
+than reasoned about. Every account uses the password `demo-password-2026`;
+`admin@example.com`, `pm@example.com`, `dev@example.com`, `client@example.com`
+and `hr@example.com` each see a different application.
+
+It refuses to run if the demo organization already exists — pass `--reset` to
+delete and rebuild it. That deletion is scoped to the one organization the
+command created; the cascade takes its projects, tasks and users with it and
+touches nothing else.
+
+**Do not run it against production.** It is a development convenience with
+published credentials. The accounts it creates are ordinary users with real
+roles, so a production database would gain six known-password logins.
 
 **On Windows, `--reload` is required.** uvicorn selects `SelectorEventLoop` only
 when supervising a subprocess, and psycopg's async mode refuses the Windows

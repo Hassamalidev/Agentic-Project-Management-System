@@ -1,6 +1,7 @@
 """Operational commands.
 
     python -m app.cli.manage seed
+    python -m app.cli.manage seed-demo
     python -m app.cli.manage create-superadmin --email you@example.com
     python -m app.cli.manage grant-role --email x@y.z --role project_manager
     python -m app.cli.manage show-matrix
@@ -17,6 +18,7 @@ import sys
 
 from sqlalchemy import select
 
+from app.cli import demo as demo_seed
 from app.core.compat import run_async
 from app.core.db import session_scope
 from app.core.logging import configure_logging
@@ -33,6 +35,29 @@ async def cmd_seed() -> int:
     async with session_scope(bypass_rls=True) as session:
         roles = await seed_system_roles(session)
     print(f"Seeded {len(roles)} built-in roles: {', '.join(sorted(roles))}")
+    return 0
+
+
+async def cmd_seed_demo(reset: bool) -> int:
+    """Create a demo organization with one account per role."""
+    async with session_scope(bypass_rls=True) as session:
+        await seed_system_roles(session)
+
+        existing = await demo_seed.demo_exists(session)
+        if existing is not None:
+            if not reset:
+                print(
+                    f"The demo organization '{demo_seed.DEMO_SLUG}' already exists. "
+                    "Re-run with --reset to delete it and its projects, tasks and "
+                    "users, then recreate it.",
+                    file=sys.stderr,
+                )
+                return 1
+            await demo_seed.wipe_demo(session, existing)
+
+        await demo_seed.seed_demo(session)
+
+    print(demo_seed.describe())
     return 0
 
 
@@ -177,12 +202,21 @@ def main() -> int:
     gr.add_argument("--email", required=True)
     gr.add_argument("--role", required=True)
 
+    sd = sub.add_parser("seed-demo", help="Create a demo organization with one account per role.")
+    sd.add_argument(
+        "--reset",
+        action="store_true",
+        help="Delete an existing demo organization (and all its data) first.",
+    )
+
     sub.add_parser("show-matrix", help="Print the role/permission matrix.")
 
     args = parser.parse_args()
 
     if args.command == "seed":
         return run_async(cmd_seed())
+    if args.command == "seed-demo":
+        return run_async(cmd_seed_demo(args.reset))
     if args.command == "create-superadmin":
         return run_async(cmd_create_superadmin(args.email, args.full_name, args.password))
     if args.command == "grant-role":
