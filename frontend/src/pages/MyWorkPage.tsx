@@ -41,40 +41,43 @@ export default function MyWorkPage() {
   });
 
   const groups = useMemo(() => {
-    const items = (mine.data?.items ?? []).filter((t) => t.state_category !== "done");
+    const open = (mine.data?.items ?? []).filter((t) => t.state_category !== "done");
     const today = new Date(new Date().toDateString());
 
     const byPriority = (a: Task, b: Task) =>
       (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9);
 
+    // A partition, not four independent filters. An in-progress task that is
+    // also overdue belongs in exactly one column, or the counts double-count it
+    // and the header claims more work than exists.
+    const blocked: Task[] = [];
+    const overdue: Task[] = [];
+    const inProgress: Task[] = [];
+    const upNext: Task[] = [];
+
+    for (const task of open) {
+      const isOverdue = Boolean(task.due_date && new Date(task.due_date) < today);
+      if (task.is_blocked) blocked.push(task);
+      else if (isOverdue) overdue.push(task);
+      else if (task.state_category === "in_progress") inProgress.push(task);
+      else upNext.push(task);
+    }
+
     return {
-      blocked: items.filter((t) => t.is_blocked).sort(byPriority),
-      overdue: items
-        .filter((t) => !t.is_blocked && t.due_date && new Date(t.due_date) < today)
-        .sort(byPriority),
-      inProgress: items
-        .filter((t) => !t.is_blocked && t.state_category === "in_progress")
-        .sort(byPriority),
-      upNext: items
-        .filter(
-          (t) =>
-            !t.is_blocked &&
-            t.state_category === "todo" &&
-            !(t.due_date && new Date(t.due_date) < today),
-        )
-        .sort(byPriority),
+      open,
+      blocked: blocked.sort(byPriority),
+      overdue: overdue.sort(byPriority),
+      inProgress: inProgress.sort(byPriority),
+      upNext: upNext.sort(byPriority),
     };
   }, [mine.data]);
 
-  const openCount =
-    groups.blocked.length +
-    groups.overdue.length +
-    groups.inProgress.length +
-    groups.upNext.length;
+  const openCount = groups.open.length;
 
-  const points = (mine.data?.items ?? [])
-    .filter((t) => t.state_category !== "done")
-    .reduce((sum, t) => sum + (t.story_points ? Number(t.story_points) : 0), 0);
+  const points = groups.open.reduce(
+    (sum, t) => sum + (t.story_points ? Number(t.story_points) : 0),
+    0,
+  );
 
   const doneThisView = (mine.data?.items ?? []).filter((t) => t.state_category === "done").length;
 
