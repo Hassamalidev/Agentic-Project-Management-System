@@ -159,8 +159,10 @@ designed around rather than discovered:
 - **512 MB RAM** → single worker; Argon2 tuned to 19 MiB per hash (OWASP floor)
   rather than the 64 MiB default, which would OOM under concurrent logins.
 - **No background workers or cron** → email is a best-effort `BackgroundTask`.
-  Phase 5's scheduled agents will need an external trigger.
-- **Ephemeral filesystem** → Phase 2 attachments cannot use local disk.
+  Anything scheduled (Phase 2b notifications) needs an external trigger, such as
+  a GitHub Actions cron hitting an authenticated endpoint.
+- **Ephemeral filesystem** → Phase 2b attachments use Cloudflare R2 with
+  presigned uploads, so file bytes never pass through Render.
 
 Details and mitigations in [004-deployment.md](docs/004-deployment.md).
 
