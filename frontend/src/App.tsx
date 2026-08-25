@@ -7,6 +7,8 @@ import DashboardPage from "@/pages/DashboardPage";
 import UsersPage from "@/pages/UsersPage";
 import RolesPage from "@/pages/RolesPage";
 import AuditLogPage from "@/pages/AuditLogPage";
+import ProjectsPage from "@/pages/ProjectsPage";
+import ProjectPage from "@/pages/ProjectPage";
 import {
   AcceptInvitePage,
   ForgotPasswordPage,
@@ -52,6 +54,22 @@ export default function App() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route
+          path="/projects"
+          element={
+            <ProtectedRoute permission="project:list" minScope="project">
+              <ProjectsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/projects/:projectId"
+          element={
+            <ProtectedRoute permission="project:read" minScope="project">
+              <ProjectPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/people"
           element={

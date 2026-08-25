@@ -12,6 +12,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: "/", label: "Overview" },
+  { to: "/projects", label: "Projects", permission: "project:list", minScope: "project" },
   { to: "/people", label: "People", permission: "user:list", minScope: "organization" },
   { to: "/roles", label: "Roles", permission: "role:list", minScope: "organization" },
   { to: "/audit", label: "Audit log", permission: "audit_log:list", minScope: "organization" },

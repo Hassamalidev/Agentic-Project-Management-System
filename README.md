@@ -3,8 +3,8 @@
 Multi-tenant project management with an RBAC foundation built for custom roles,
 tenant isolation enforced at two layers, and an audit trail from day one.
 
-**Phase 1 (foundation & auth) is complete and verified.** Phases 2–5 are not
-started — see [the roadmap](#roadmap).
+**Phase 1 (auth & RBAC) and Phase 2a (delivery) are complete and verified.**
+See [the roadmap](#roadmap).
 
 ```
 /backend    FastAPI · SQLAlchemy 2 · Alembic · Postgres
@@ -41,7 +41,28 @@ needed to exercise the full flow.
 
 ---
 
-## What Phase 1 does
+## What is built
+
+### Phase 2a — delivery
+
+**Projects.** Membership-based access, per-project board configuration, and a
+short key (`PAY`) behind human-readable task keys (`PAY-42`).
+
+**Epics and sprints as independent dimensions.** A task optionally belongs to
+one epic (*what*) and one sprint (*when*). An epic can span four sprints; a
+sprint can pull from three epics. No sprint means backlog.
+
+**Kanban board** with real drag-and-drop (dnd-kit), fractional card ranking,
+per-column WIP limits, and optimistic moves that roll back with an explanation.
+
+**Tasks** with types, priorities, story points, due dates, multiple assignees,
+labels, one level of subtasks, and blocks/blocked-by dependencies with cycle
+detection.
+
+**Sprint lifecycle** — start (snapshots the commitment for burndown), complete
+(rehomes unfinished work), one active sprint per project enforced in the schema.
+
+### Phase 1 — auth & RBAC
 
 **Authentication.** Argon2id passwords, 15-minute access tokens held in memory,
 7-day refresh tokens in an httpOnly cookie. Rotation on every refresh with
@@ -82,18 +103,25 @@ Full matrix: [docs/003-permission-matrix.md](docs/003-permission-matrix.md).
 
 ```bash
 cd backend
-.venv/Scripts/python -m pytest tests/test_permissions.py -q
-#  31 passed — permission matrix design guarantees, no database needed
+.venv/Scripts/python -m pytest tests/ -q
+#  80 passed — permission matrix guarantees and scope-to-SQL translation,
+#  no database needed
 
-.venv/Scripts/python tests/smoke_e2e.py --base-url http://127.0.0.1:8010 --log <server.log>
-#  74 checks — registration, rotation, replay detection, invites, custom roles,
+.venv/Scripts/python tests/smoke_e2e.py    --base-url http://127.0.0.1:8010 --log <server.log>
+#  90 checks — registration, rotation, replay detection, invites, custom roles,
 #  escalation guards, audit trail, tenant isolation, reset, logout
+
+.venv/Scripts/python tests/smoke_phase2.py --base-url http://127.0.0.1:8010 --log <server.log>
+#  103 checks — projects, membership scope, epics/sprints as independent
+#  dimensions, board, dependency cycles, sprint lifecycle, tenant isolation
 ```
 
-Browser-level, both roles, with screenshots (`npx playwright install chromium` once):
+Browser-level, with screenshots (`npx playwright install chromium` once):
 
 ```bash
-cd frontend && node e2e/ui-flow.mjs ./shots <server.log>
+cd frontend
+node e2e/ui-flow.mjs       ./shots <server.log>   # auth + RBAC, Admin vs Developer
+node e2e/delivery-flow.mjs ./shots <server.log>   # board, real drag-and-drop, scope
 ```
 
 Direct proof that RLS is not decorative:
@@ -113,6 +141,7 @@ docker exec -i pm_db psql -U pm_app -d pm_dev -c "SELECT count(*) FROM users;"
 | [002-erd.md](docs/002-erd.md) | Schema, ERD, and how row-level security is wired |
 | [003-permission-matrix.md](docs/003-permission-matrix.md) | The matrix, where it is enforced, how to add a custom role |
 | [004-deployment.md](docs/004-deployment.md) | Neon + Render + Vercel, and exactly where the free tiers bite |
+| [005-delivery-model.md](docs/005-delivery-model.md) | Projects, epics/sprints, the board, and what PROJECT/ASSIGNED scope means in SQL |
 
 Interactive API docs at `/docs` in development (disabled in production).
 
@@ -140,11 +169,13 @@ Details and mitigations in [004-deployment.md](docs/004-deployment.md).
 ## Roadmap
 
 - [x] **Phase 1** — Foundation & auth: RBAC, tenancy, audit log
-- [ ] **Phase 2** — Projects, sprints, tasks, Kanban, time tracking, comments
+- [x] **Phase 2a** — Projects, epics, sprints, tasks, dependencies, Kanban board
+- [ ] **Phase 2b** — Time tracking, comments with @mentions, notifications,
+      attachments (Cloudflare R2), sprint burndown
 - [ ] **Phase 3** — HR module, admin console, client portal
 - [ ] **Phase 4** — Burndown, velocity, cumulative flow, workload heatmap
-- [ ] **Phase 5** — Workflow automation agents (no LLM required; pluggable
-      interface so Ollama can be added later without rewriting the logic)
 
-Phase 1 reserved the vocabulary Phases 2–4 need, so those phases add grant
-**rows**, not enum migrations.
+Phase 5 (agentic automation) is out of scope by decision.
+
+Phase 1 reserved the permission vocabulary Phases 2–4 need, so later phases add
+grant **rows**, not enum migrations.

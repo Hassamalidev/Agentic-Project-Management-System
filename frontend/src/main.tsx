@@ -6,6 +6,7 @@ import { AuthProvider } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import App from "@/App";
 import "@/styles.css";
+import "@/styles-delivery.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

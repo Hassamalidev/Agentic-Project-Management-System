@@ -23,8 +23,28 @@ from app.core.logging import get_logger
 
 log = get_logger(__name__)
 
-# Tables whose policies were created by the enable_row_level_security migration.
-PROTECTED_TABLES = ("users", "organizations", "audit_logs", "roles")
+# Every table carrying a tenant_isolation policy. Kept in sync with the
+# migrations by the smoke test, which fails if a tenant-scoped table is missing
+# from this list - otherwise a new Phase 3 table could quietly go unprotected
+# while startup still reported "rls_enforced".
+PROTECTED_TABLES = (
+    # Phase 1
+    "users",
+    "organizations",
+    "audit_logs",
+    "roles",
+    # Phase 2a
+    "projects",
+    "project_members",
+    "workflow_states",
+    "epics",
+    "sprints",
+    "tasks",
+    "task_assignees",
+    "task_dependencies",
+    "labels",
+    "task_labels",
+)
 
 
 @dataclass(frozen=True, slots=True)

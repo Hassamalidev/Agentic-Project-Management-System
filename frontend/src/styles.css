@@ -106,7 +106,9 @@ a { color: var(--accent); }
 .who strong { display: block; font-size: 0.9rem; }
 .who small { display: block; }
 
-.content { padding: 1.75rem 2rem; max-width: 1200px; }
+/* Wide enough that a default 5-column board fits without horizontal
+   scrolling; wider boards still scroll inside .board. */
+.content { padding: 1.75rem 2rem; max-width: 1440px; }
 
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 
