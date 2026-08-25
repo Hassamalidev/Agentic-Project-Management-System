@@ -77,8 +77,8 @@ Render's free plan has neither. Consequences for later phases:
 | Feature | Status on free tier |
 |---|---|
 | Transactional email | Works — `BackgroundTask`, best-effort (Phase 1) |
-| Notification agent (Phase 5) | **Needs an external trigger.** GitHub Actions cron hitting an authenticated endpoint is the free option |
-| Sprint risk / standup digests (Phase 5) | Same — compute on request, or trigger externally |
+| Notifications (Phase 2b) | **Needs an external trigger.** A GitHub Actions cron hitting an authenticated endpoint is the free option |
+| Sprint burndown (Phase 2b) | Compute on request from `sprints.committed_points` and task timestamps — no scheduled job needed |
 | Materialised view refresh (Phase 4) | Same. Prefer indexed queries over materialised views until measurement says otherwise |
 
 ### Ephemeral filesystem
