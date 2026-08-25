@@ -16,15 +16,21 @@ from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Cookie, Response, status
+from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, RequestMetaDep, UnscopedDb, commit_unscoped
 from app.core.config import settings
 from app.core.cookies import clear_refresh_cookie, set_refresh_cookie
 from app.core.errors import AuthenticationError
+from app.demo import DEMO_ORG_NAME, DEMO_PASSWORD, DEMO_PEOPLE, DEMO_SLUG
+from app.models.organization import Organization
 from app.models.token import VerificationPurpose
+from app.models.user import User, UserStatus
 from app.schemas.auth import (
     AcceptInviteRequest,
     ChangePasswordRequest,
+    DemoAccount,
+    DemoAccountsResponse,
     ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
@@ -317,3 +323,67 @@ async def change_password(
 async def me(principal: CurrentPrincipal) -> UserContext:
     context = await auth_service.build_user_context(principal.db, principal.user)
     return UserContext(**context)
+
+
+@router.get(
+    "/demo-accounts",
+    response_model=DemoAccountsResponse,
+    summary="Published demo logins, when a demo organization exists",
+)
+async def demo_accounts(db: UnscopedDb) -> DemoAccountsResponse:
+    """List the seeded demo accounts so the sign-in page can offer them.
+
+    Two independent conditions must both hold, and either one disables it:
+
+    1. **Not production.** These are published, weak, shared credentials. A
+       production deployment must never advertise them, whatever is in its
+       database — so the environment is checked first and short-circuits.
+    2. **The demo organization actually exists**, and each account is confirmed
+       present and active. Listing a login that has been deleted would send
+       someone to a form that cannot succeed.
+
+    Unauthenticated by necessity: it is read before anyone can sign in. It
+    exposes nothing that the seeder does not already print to the console and
+    document in the README.
+    """
+    if settings.is_production:
+        return DemoAccountsResponse(enabled=False)
+
+    org = await db.scalar(select(Organization).where(Organization.slug == DEMO_SLUG))
+    if org is None:
+        return DemoAccountsResponse(enabled=False)
+
+    # One query for the whole set rather than one per account.
+    live = {
+        email
+        for email in (
+            await db.scalars(
+                select(User.email).where(
+                    User.organization_id == org.id,
+                    User.email.in_([p.email for p in DEMO_PEOPLE]),
+                    User.status == UserStatus.ACTIVE,
+                )
+            )
+        ).all()
+    }
+    accounts = [
+        DemoAccount(
+            email=person.email,
+            full_name=person.full_name,
+            job_title=person.job_title,
+            role_slug=person.role_slug,
+            role_name=person.role_name,
+            summary=person.summary,
+        )
+        for person in DEMO_PEOPLE
+        if person.email in live
+    ]
+    if not accounts:
+        return DemoAccountsResponse(enabled=False)
+
+    return DemoAccountsResponse(
+        enabled=True,
+        organization=org.name or DEMO_ORG_NAME,
+        password=DEMO_PASSWORD,
+        accounts=accounts,
+    )

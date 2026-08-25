@@ -137,3 +137,29 @@ class ChangePasswordRequest(BaseModel):
     @classmethod
     def _strength(cls, v: str) -> str:
         return validate_password_strength(v)
+
+
+class DemoAccount(BaseModel):
+    """One published demo login."""
+
+    email: EmailStr
+    full_name: str
+    job_title: str
+    role_slug: str
+    role_name: str
+    summary: str
+
+
+class DemoAccountsResponse(BaseModel):
+    """What the sign-in page needs to offer one-click demo access.
+
+    ``enabled`` is false — with an empty list — whenever the demo organization
+    has not been seeded, or whenever the deployment is production. The client
+    treats that as "hide the button" rather than as an error, because both are
+    ordinary conditions rather than failures.
+    """
+
+    enabled: bool = False
+    organization: str | None = None
+    password: str | None = None
+    accounts: list[DemoAccount] = Field(default_factory=list)

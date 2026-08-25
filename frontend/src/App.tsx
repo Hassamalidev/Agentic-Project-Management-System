@@ -5,6 +5,7 @@ import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
 import MyWorkPage from "@/pages/MyWorkPage";
 import AccessPage from "@/pages/AccessPage";
+import SettingsPage from "@/pages/SettingsPage";
 import UsersPage from "@/pages/UsersPage";
 import RolesPage from "@/pages/RolesPage";
 import AuditLogPage from "@/pages/AuditLogPage";
@@ -56,6 +57,7 @@ export default function App() {
       >
         <Route index element={<MyWorkPage />} />
         <Route path="/access" element={<AccessPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route
           path="/projects"
           element={

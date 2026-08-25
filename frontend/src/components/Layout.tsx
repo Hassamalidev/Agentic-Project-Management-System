@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthContext";
 import { api } from "@/lib/api";
 import { Icon, type IconName } from "./Icon";
 import { CommandPalette } from "./CommandPalette";
 import { ThemeToggle } from "./ThemeToggle";
+import { ShortcutsOverlay } from "./ShortcutsOverlay";
 import { Avatar } from "./Avatar";
 import type { Scope } from "@/lib/types";
 import type { ProjectDetail } from "@/lib/pm-types";
@@ -64,13 +65,20 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
 export default function Layout() {
   const { user, logout, can } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const navigate = useNavigate();
   const { pathname } = useLocation();
   // A board is a horizontal surface and wants the whole viewport; text-heavy
   // pages stay measured so lines do not run to 200 characters.
   const wide = /^\/projects\/[^/]+/.test(pathname);
 
-  // Cmd/Ctrl-K anywhere, and "/" when the caret is not already in a field.
+  // Global bindings. Everything except Cmd-K is suppressed while the caret is
+  // in a field, so typing "g" into a search box does not navigate away.
   useEffect(() => {
+    // "g" then "w"/"p" — a leader key, the convention in tools like GitHub and
+    // Linear. It expires so a stray "g" does not hijack the next keystroke.
+    let leader: number | null = null;
+
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing =
@@ -83,14 +91,45 @@ export default function Layout() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen(true);
-      } else if (event.key === "/" && !typing && !paletteOpen) {
+        return;
+      }
+      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const key = event.key;
+      if (leader !== null) {
+        window.clearTimeout(leader);
+        leader = null;
+        if (key === "w") {
+          event.preventDefault();
+          navigate("/");
+          return;
+        }
+        if (key === "p") {
+          event.preventDefault();
+          navigate("/projects");
+          return;
+        }
+      }
+
+      if (key === "g") {
+        leader = window.setTimeout(() => {
+          leader = null;
+        }, 1200);
+      } else if (key === "/" && !paletteOpen) {
         event.preventDefault();
         setPaletteOpen(true);
+      } else if (key === "?") {
+        event.preventDefault();
+        setShortcutsOpen((v) => !v);
       }
     };
+
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [paletteOpen]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (leader !== null) window.clearTimeout(leader);
+    };
+  }, [paletteOpen, navigate]);
 
   return (
     <div className="app-shell">
@@ -137,6 +176,10 @@ export default function Layout() {
             <Icon name="shield" size={16} />
             My access
           </Link>
+          <Link to="/settings" className="nav-link">
+            <Icon name="settings" size={16} />
+            Account
+          </Link>
           <div className="who">
             <Avatar name={user?.full_name ?? "?"} size="lg" />
             <div className="who-text">
@@ -165,6 +208,14 @@ export default function Layout() {
             <span>Search…</span>
             <span className="kbd">⌘K</span>
           </button>
+          <button
+            className="icon-button"
+            onClick={() => setShortcutsOpen(true)}
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+          >
+            <Icon name="keyboard" size={16} />
+          </button>
           <ThemeToggle />
         </header>
 
@@ -174,6 +225,7 @@ export default function Layout() {
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <ShortcutsOverlay open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }
@@ -205,6 +257,7 @@ function Breadcrumbs() {
   else if (path.startsWith("/roles")) segments.push({ label: "Roles & permissions" });
   else if (path.startsWith("/audit")) segments.push({ label: "Audit log" });
   else if (path.startsWith("/access")) segments.push({ label: "My access" });
+  else if (path.startsWith("/settings")) segments.push({ label: "Account" });
 
   return (
     <div className="crumbs">

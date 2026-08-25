@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthContext";
 import { Can } from "@/auth/Can";
 import { ApiError, api } from "@/lib/api";
+import { Icon } from "@/components/Icon";
 import { Board, type MovePayload } from "@/components/Board";
 import { TaskDrawer } from "@/components/TaskDrawer";
 import { NewTaskForm } from "@/components/NewTaskForm";
@@ -29,6 +30,9 @@ export default function ProjectPage() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("board");
   const [sprintFilter, setSprintFilter] = useState<string>("");
+  const [epicFilter, setEpicFilter] = useState<string>("");
+  const [search, setSearch] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,10 +44,15 @@ export default function ProjectPage() {
   });
 
   const board = useQuery({
-    queryKey: ["board", projectId, sprintFilter],
+    queryKey: ["board", projectId, sprintFilter, epicFilter, search, onlyMine],
     queryFn: () =>
       api.get<BoardData>(`/projects/${projectId}/board`, {
         sprint_id: sprintFilter || undefined,
+        epic_id: epicFilter || undefined,
+        search: search.trim() || undefined,
+        // Filtering happens server-side so a large board does not have to be
+        // shipped in full and then thrown away in the browser.
+        assignee_id: onlyMine ? user?.id : undefined,
       }),
     enabled: tab === "board",
   });
@@ -56,7 +65,7 @@ export default function ProjectPage() {
   const epics = useQuery({
     queryKey: ["epics", projectId],
     queryFn: () => api.get<EpicProgress[]>(`/projects/${projectId}/epics`),
-    enabled: tab === "epics" || composing,
+    enabled: tab === "epics" || tab === "board" || composing,
   });
 
   const backlog = useQuery({
@@ -95,7 +104,7 @@ export default function ProjectPage() {
     onMutate: async (payload) => {
       setMovingId(payload.taskId);
       setError(null);
-      const key = ["board", projectId, sprintFilter];
+      const key = ["board", projectId, sprintFilter, epicFilter, search, onlyMine];
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<BoardData>(key);
       if (previous) {
@@ -197,23 +206,81 @@ export default function ProjectPage() {
             {t[0].toUpperCase() + t.slice(1)}
           </button>
         ))}
-        {tab === "board" && sprints.data && sprints.data.length > 0 && (
-          <select
-            className="board-filter"
-            value={sprintFilter}
-            onChange={(e) => setSprintFilter(e.target.value)}
-            aria-label="Filter board by sprint"
-          >
-            <option value="">All open work</option>
-            {sprints.data.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-                {s.status === "active" ? " (active)" : ""}
-              </option>
-            ))}
-          </select>
-        )}
       </div>
+
+      {tab === "board" && (
+        <div className="board-toolbar">
+          <input
+            className="search"
+            placeholder="Filter cards by title or number…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Filter cards"
+          />
+
+          <button
+            type="button"
+            className={onlyMine ? "filter-chip on" : "filter-chip"}
+            onClick={() => setOnlyMine((v) => !v)}
+            aria-pressed={onlyMine}
+          >
+            <Icon name={onlyMine ? "check" : "people"} size={13} />
+            Only mine
+          </button>
+
+          {sprints.data && sprints.data.length > 0 && (
+            <select
+              value={sprintFilter}
+              onChange={(e) => setSprintFilter(e.target.value)}
+              aria-label="Filter board by sprint"
+            >
+              <option value="">All open work</option>
+              {sprints.data.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {s.status === "active" ? " (active)" : ""}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {epics.data && epics.data.length > 0 && (
+            <select
+              value={epicFilter}
+              onChange={(e) => setEpicFilter(e.target.value)}
+              aria-label="Filter board by epic"
+            >
+              <option value="">All epics</option>
+              {epics.data.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {(search || onlyMine || sprintFilter || epicFilter) && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setSearch("");
+                setOnlyMine(false);
+                setSprintFilter("");
+                setEpicFilter("");
+              }}
+            >
+              clear filters
+            </button>
+          )}
+
+          {board.data && (
+            <span className="muted" style={{ marginLeft: "auto" }}>
+              {board.data.total_tasks} {board.data.total_tasks === 1 ? "card" : "cards"}
+            </span>
+          )}
+        </div>
+      )}
 
       {tab === "board" && (
         <>

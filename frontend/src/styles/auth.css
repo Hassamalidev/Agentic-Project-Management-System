@@ -1,0 +1,322 @@
+/* =============================================================================
+   Sign-in and registration
+   =============================================================================
+   A two-panel layout: a warm editorial panel that says what the product does,
+   and a plain form. The panel collapses away below 940px rather than stacking —
+   on a phone the only thing worth showing is the form.
+   ========================================================================== */
+
+.split-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.split-aside {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 3rem 3.5rem;
+  overflow: hidden;
+  background:
+    radial-gradient(760px 460px at 18% 12%, var(--accent-quiet), transparent 62%),
+    linear-gradient(160deg, var(--paper-sunken), var(--paper-tint));
+  border-right: 1px solid var(--line);
+}
+
+/* A single hairline rule rather than an illustration: it gives the panel a
+   horizon without inventing artwork the product does not have. */
+.split-aside::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 22% 3.5rem;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-strong), transparent);
+}
+
+.split-aside-inner {
+  max-width: 34rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.9rem;
+}
+
+.split-lede {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 2.6vw, 2.35rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variation-settings: "opsz" 44;
+  color: var(--ink);
+  margin: 0;
+  max-width: 20ch;
+}
+
+.split-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+.split-points li {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+.split-points .icon {
+  color: var(--chai-cinnamon);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.split-points strong {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: 600;
+  margin-bottom: 0.1rem;
+}
+.split-points span {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  line-height: 1.5;
+  max-width: 44ch;
+}
+
+.split-main {
+  display: grid;
+  place-items: center;
+  padding: 2.5rem 1.5rem;
+  background: var(--paper);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.auth-brand span:not(.brand-mark) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+/* The wordmark appears in the aside on wide screens, so the form only shows its
+   own copy when the aside is gone. */
+.auth-brand.compact {
+  display: none;
+}
+
+/* ---- Demo credentials ---------------------------------------------------- */
+.demo-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-sunken);
+  overflow: hidden;
+  transition: border-color 0.12s ease;
+}
+.demo-panel.is-open {
+  border-color: var(--line-strong);
+}
+
+.demo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.demo-toggle:hover {
+  background: var(--paper-tint);
+  color: var(--ink);
+}
+.demo-toggle .icon:first-child {
+  color: var(--chai-amber);
+  flex-shrink: 0;
+}
+.demo-caret {
+  margin-left: auto;
+  color: var(--ink-faint);
+}
+
+.demo-body {
+  padding: 0 0.55rem 0.55rem;
+  border-top: 1px solid var(--line-hairline);
+}
+.demo-hint {
+  margin: 0.6rem 0.15rem 0.55rem;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
+.demo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.demo-account {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.42rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.demo-account:hover:not(:disabled) {
+  background: var(--paper-raised);
+  border-color: var(--line);
+}
+.demo-account:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.demo-account .icon {
+  color: var(--ink-faint);
+  flex-shrink: 0;
+}
+
+/* Role chips carry the role's own colour so the six entries are told apart by
+   hue before any of them is read. */
+.demo-role {
+  flex-shrink: 0;
+  width: 8.4rem;
+  /* Every row is the same height, so the six read as one list rather than a
+     ragged stack. "Project Manager" is the one that would otherwise wrap. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.14rem 0.4rem;
+  border-radius: var(--r-sm);
+  text-align: center;
+  background: var(--paper-tint);
+  color: var(--ink-muted);
+}
+.role-admin {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.role-project_manager {
+  background: var(--accent-quiet);
+  color: var(--chai-cinnamon);
+}
+.role-developer {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.role-hr {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.role-client {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.demo-account-main {
+  flex: 1;
+  min-width: 0;
+}
+.demo-email {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.demo-summary {
+  display: block;
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demo-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line-hairline);
+}
+.demo-foot .muted {
+  font-size: var(--text-2xs);
+}
+.demo-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.demo-copy:hover {
+  border-color: var(--chai-clove);
+}
+.demo-copy code {
+  background: none;
+  padding: 0;
+  font-size: var(--text-2xs);
+}
+.demo-copy .icon {
+  color: var(--ink-faint);
+}
+
+@media (max-width: 940px) {
+  .split-shell {
+    grid-template-columns: 1fr;
+  }
+  .split-aside {
+    display: none;
+  }
+  .auth-brand.compact {
+    display: flex;
+  }
+  .split-main {
+    /* The gradient moves to the form side once the panel is gone, so the page
+       is still warm rather than a white sheet. */
+    background:
+      radial-gradient(760px 420px at 50% -12%, var(--accent-quiet), transparent 68%),
+      var(--paper);
+  }
+}
+
+@media (max-width: 560px) {
+  .demo-role {
+    width: 6.2rem;
+  }
+  .demo-summary {
+    display: none;
+  }
+}

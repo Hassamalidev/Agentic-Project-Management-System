@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import { Button, Field, Notice } from "@/components/ui";
+import { Icon } from "@/components/Icon";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -36,9 +37,53 @@ export default function RegisterPage() {
   const fieldErrors = error?.fieldErrors ?? {};
 
   return (
-    <div className="auth-shell">
-      <form className="card auth-card" onSubmit={onSubmit}>
-        <div className="auth-brand">
+    <div className="split-shell">
+      <aside className="split-aside">
+        <div className="split-aside-inner">
+          <div className="auth-brand">
+            <span className="brand-mark" aria-hidden>
+              PM
+            </span>
+            <span>Project Manager</span>
+          </div>
+          <p className="split-lede">Start with a board your whole team can trust.</p>
+          <ul className="split-points">
+            <li>
+              <Icon name="shield" size={16} />
+              <div>
+                <strong>You become the Admin</strong>
+                <span>
+                  Everyone else joins by invitation, with a role that decides what they can
+                  see and change.
+                </span>
+              </div>
+            </li>
+            <li>
+              <Icon name="board" size={16} />
+              <div>
+                <strong>A board on day one</strong>
+                <span>
+                  Every project is created with Backlog, To&nbsp;Do, In&nbsp;Progress, In&nbsp;Review
+                  and Done. Rename or reorder them whenever.
+                </span>
+              </div>
+            </li>
+            <li>
+              <Icon name="history" size={16} />
+              <div>
+                <strong>An audit trail from the start</strong>
+                <span>
+                  Every state change records who did it, when, and what it was before.
+                </span>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </aside>
+
+      <main className="split-main">
+      <form className="auth-card" onSubmit={onSubmit}>
+        <div className="auth-brand compact">
           <span className="brand-mark" aria-hidden>PM</span>
           <span>Project Manager</span>
         </div>
@@ -102,6 +147,7 @@ export default function RegisterPage() {
           <Link to="/login">Already have an account? Sign in</Link>
         </div>
       </form>
+      </main>
     </div>
   );
 }

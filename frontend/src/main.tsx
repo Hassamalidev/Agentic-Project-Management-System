@@ -9,6 +9,7 @@ import App from "@/App";
 import "@/styles/fonts.css";
 import "@/styles/tokens.css";
 import "@/styles/app.css";
+import "@/styles/auth.css";
 import "@/styles/delivery.css";
 
 const queryClient = new QueryClient({

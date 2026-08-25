@@ -95,6 +95,14 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       run: () => go("/access"),
     });
     items.push({
+      id: "nav-settings",
+      group: "Go to",
+      icon: "settings",
+      title: "Account settings",
+      hint: "profile and password",
+      run: () => go("/settings"),
+    });
+    items.push({
       id: "sign-out",
       group: "Account",
       icon: "logout",

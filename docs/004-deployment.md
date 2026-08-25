@@ -194,7 +194,7 @@ python -c "import secrets; print(secrets.token_urlsafe(64))"   # paste into SECR
 .venv/Scripts/python -m alembic upgrade head
 .venv/Scripts/python -m app.cli.manage seed
 .venv/Scripts/python -m app.cli.manage seed-demo   # optional worked example
-.venv/Scripts/python -m uvicorn app.main:app --port 8010 --reload
+.venv/Scripts/python -m uvicorn app.main:app --port 8010 --reload --reload-dir app
 
 # 3. Frontend
 cd ../frontend

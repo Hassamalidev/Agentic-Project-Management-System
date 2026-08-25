@@ -27,7 +27,7 @@ python -c "import secrets; print(secrets.token_urlsafe(64))"    # → SECRET_KEY
 .venv/Scripts/python -m alembic upgrade head
 .venv/Scripts/python -m app.cli.manage seed
 .venv/Scripts/python -m app.cli.manage seed-demo        # optional, see below
-.venv/Scripts/python -m uvicorn app.main:app --port 8010 --reload
+.venv/Scripts/python -m uvicorn app.main:app --port 8010 --reload --reload-dir app
 
 cd ../frontend && npm install && npm run dev           # http://localhost:5173
 ```
@@ -46,6 +46,12 @@ every account is `demo-password-2026`:
 | `client@example.com` | Read-only, their project only, no directory or costs |
 | `hr@example.com` | **No projects at all** — HR is isolated by the matrix |
 
+The sign-in page offers these directly: **Use a demo account** lists all six and
+signs you in with one click. That panel is served by
+`GET /auth/demo-accounts`, which returns nothing when the demo organization has
+not been seeded **and refuses outright in production** — so a real deployment can
+never advertise them.
+
 Signing in as the Developer and then the Client on the same board is the fastest
 way to see the permission model doing real work. Re-run with `--reset` to
 rebuild the demo organization from scratch.
@@ -54,6 +60,9 @@ Prefer starting empty? Register at http://localhost:5173/register instead.
 `EMAIL_BACKEND=console` prints verification, reset and invite links to the
 backend's stdout — no email provider needed to exercise the full flow.
 
+> `--reload-dir app` keeps the reloader off `tests/`. Without it, running the
+> test suite restarts the dev server mid-run and drops in-flight requests.
+>
 > **Windows:** `--reload` is required. uvicorn only selects the event loop
 > psycopg's async mode accepts when it is supervising a subprocess. Render runs
 > Linux, so this is a development-only quirk.
@@ -130,7 +139,12 @@ themes.
   overdue, in progress and up next, across every project.
 - **Kanban board** — drag-and-drop with optimistic moves; cards you cannot move
   are drawn locked rather than looking identical to ones you can.
-- **Toasts, breadcrumbs, keyboard navigation** throughout.
+- **Account settings** — edit your profile and change your password; the API had
+  both since Phase 1 with no way to reach them.
+- **Board filters** — search, "only mine", sprint and epic, all resolved
+  server-side so a large board is never shipped in full and then discarded.
+- **Keyboard shortcuts** — `?` for the sheet, `g w` / `g p` to navigate.
+- **Toasts, breadcrumbs, light/dark/system** throughout.
 
 Design rationale and extension rules: [docs/006-design-system.md](docs/006-design-system.md).
 

@@ -19,6 +19,7 @@ import structlog
 from sqlalchemy import delete, select
 
 from app.core.security import hash_password, utcnow
+from app.demo import DEMO_ORG_NAME, DEMO_PASSWORD, DEMO_PEOPLE, DEMO_SLUG
 from app.models.organization import Organization
 from app.models.planning import Epic, Sprint, SprintStatus
 from app.models.project import ProjectStatus, StateCategory
@@ -30,17 +31,8 @@ from app.services import tasks as task_service
 
 log = structlog.get_logger(__name__)
 
-DEMO_SLUG = "northwind-demo"
-DEMO_PASSWORD = "demo-password-2026"
-
-PEOPLE: tuple[tuple[str, str, str, str], ...] = (
-    ("admin@example.com", "Ada Lovelace", "Engineering Director", "admin"),
-    ("pm@example.com", "Grace Hopper", "Delivery Lead", "project_manager"),
-    ("dev@example.com", "Alan Turing", "Senior Engineer", "developer"),
-    ("dev2@example.com", "Katherine Johnson", "Engineer", "developer"),
-    ("hr@example.com", "Mary Jackson", "People Operations", "hr"),
-    ("client@example.com", "Hank Scorpio", "Northwind Bank", "client"),
-)
+# Re-exported so existing callers keep working; defined in app.demo.
+PEOPLE = tuple((p.email, p.full_name, p.job_title, p.role_slug) for p in DEMO_PEOPLE)
 
 # (title, type, priority, points, column, assignee key, epic index, due in days)
 # Due offsets are relative to today: negatives are already overdue, which is
@@ -155,7 +147,7 @@ async def wipe_demo(session, org: Organization) -> None:
 
 async def seed_demo(session) -> dict[str, str]:
     """Build the demo organization. Returns the credentials to print."""
-    org = Organization(name="Northwind Software", slug=DEMO_SLUG)
+    org = Organization(name=DEMO_ORG_NAME, slug=DEMO_SLUG)
     session.add(org)
     await session.flush()
 
