@@ -3,7 +3,8 @@ import Layout from "@/components/Layout";
 import { ProtectedRoute, PublicOnlyRoute } from "@/auth/Can";
 import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
-import DashboardPage from "@/pages/DashboardPage";
+import MyWorkPage from "@/pages/MyWorkPage";
+import AccessPage from "@/pages/AccessPage";
 import UsersPage from "@/pages/UsersPage";
 import RolesPage from "@/pages/RolesPage";
 import AuditLogPage from "@/pages/AuditLogPage";
@@ -53,7 +54,8 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route index element={<MyWorkPage />} />
+        <Route path="/access" element={<AccessPage />} />
         <Route
           path="/projects"
           element={

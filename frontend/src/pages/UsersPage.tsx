@@ -6,6 +6,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { Can } from "@/auth/Can";
 import { ApiError, api } from "@/lib/api";
 import { Button, EmptyState, Field, Notice, Spinner } from "@/components/ui";
+import { useToast } from "@/components/Toaster";
 import type { AppUser, Page, Role, UserStatus } from "@/lib/types";
 
 export default function UsersPage() {
@@ -13,7 +14,7 @@ export default function UsersPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [banner, setBanner] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const toast = useToast();
 
   const users = useQuery({
     queryKey: ["users", search],
@@ -32,33 +33,25 @@ export default function UsersPage() {
     mutationFn: ({ id, slugs }: { id: string; slugs: string[] }) =>
       api.patch<AppUser>(`/users/${id}/roles`, { role_slugs: slugs }),
     onSuccess: (updated) => {
-      setBanner({
-        kind: "success",
-        text: `${updated.full_name} now holds: ${
-          updated.roles.map((r) => r.name).join(", ") || "no roles"
-        }.`,
-      });
+      toast.success(
+        `${updated.full_name} updated`,
+        `Now holds: ${updated.roles.map((r) => r.name).join(", ") || "no roles"}.`,
+      );
       void invalidate();
     },
     onError: (err) =>
-      setBanner({
-        kind: "error",
-        text: err instanceof ApiError ? err.message : "Could not update roles.",
-      }),
+      toast.error(err instanceof ApiError ? err.message : "Could not update roles."),
   });
 
   const setStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: UserStatus }) =>
       api.patch<AppUser>(`/users/${id}/status`, { status }),
     onSuccess: (updated) => {
-      setBanner({ kind: "success", text: `${updated.full_name} is now ${updated.status}.` });
+      toast.success(`${updated.full_name} is now ${updated.status}.`);
       void invalidate();
     },
     onError: (err) =>
-      setBanner({
-        kind: "error",
-        text: err instanceof ApiError ? err.message : "Could not change status.",
-      }),
+      toast.error(err instanceof ApiError ? err.message : "Could not change status."),
   });
 
   const assignableRoles = (roles.data?.items ?? []).filter((r) => !r.is_platform_role);
@@ -79,24 +72,16 @@ export default function UsersPage() {
         </Can>
       </header>
 
-      {banner && (
-        <Notice kind={banner.kind}>
-          {banner.text}{" "}
-          <button className="link-button" onClick={() => setBanner(null)}>
-            dismiss
-          </button>
-        </Notice>
-      )}
 
       {inviteOpen && (
         <InviteForm
           roles={assignableRoles}
           onDone={(message) => {
             setInviteOpen(false);
-            setBanner({ kind: "success", text: message });
+            toast.success(message);
             void invalidate();
           }}
-          onError={(message) => setBanner({ kind: "error", text: message })}
+          onError={(message) => toast.error(message)}
         />
       )}
 

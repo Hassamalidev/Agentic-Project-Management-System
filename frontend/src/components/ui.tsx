@@ -1,19 +1,32 @@
 /** Small presentational primitives shared across pages. */
 
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
 
 export function Button({
   variant = "primary",
+  size,
   loading = false,
+  icon,
   children,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "danger" | "ghost";
+  size?: "sm";
   loading?: boolean;
+  icon?: IconName;
 }) {
+  const classes = ["btn", `btn-${variant}`, size === "sm" ? "btn-sm" : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <button className={`btn btn-${variant}`} disabled={loading || rest.disabled} {...rest}>
-      {loading ? <span className="spinner spinner-sm" /> : children}
+    <button className={classes} disabled={loading || rest.disabled} {...rest}>
+      {loading ? (
+        <span className="spinner spinner-sm" />
+      ) : (
+        icon && <Icon name={icon} size={15} />
+      )}
+      {children}
     </button>
   );
 }
@@ -43,6 +56,13 @@ export function Field({
   );
 }
 
+const NOTICE_ICON: Record<string, IconName> = {
+  info: "info",
+  success: "check",
+  warning: "alert",
+  error: "alert",
+};
+
 export function Notice({
   kind = "info",
   title,
@@ -54,8 +74,11 @@ export function Notice({
 }) {
   return (
     <div className={`notice notice-${kind}`} role={kind === "error" ? "alert" : "status"}>
-      {title && <strong>{title}</strong>}
-      <div>{children}</div>
+      <Icon name={NOTICE_ICON[kind]} size={15} />
+      <div>
+        {title && <strong>{title}</strong>}
+        <div>{children}</div>
+      </div>
     </div>
   );
 }
@@ -68,11 +91,20 @@ export function Spinner() {
   return <div className="spinner" aria-label="Loading" />;
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  icon = "inbox",
+  children,
+}: {
+  title: string;
+  icon?: IconName;
+  children?: ReactNode;
+}) {
   return (
     <div className="empty-state">
+      <Icon name={icon} size={26} />
       <p className="empty-title">{title}</p>
-      {children && <p className="muted">{children}</p>}
+      {children && <div className="muted">{children}</div>}
     </div>
   );
 }

@@ -38,10 +38,16 @@ export default function RegisterPage() {
   return (
     <div className="auth-shell">
       <form className="card auth-card" onSubmit={onSubmit}>
-        <h1>Create your organization</h1>
-        <p className="muted">
-          You will be its first Admin. Everyone else joins by invitation.
-        </p>
+        <div className="auth-brand">
+          <span className="brand-mark" aria-hidden>PM</span>
+          <span>Project Manager</span>
+        </div>
+        <div>
+          <h1>Create your organization</h1>
+          <p className="muted" style={{ margin: "0.15rem 0 0" }}>
+            You will be its first Admin. Everyone else joins by invitation.
+          </p>
+        </div>
 
         {error && Object.keys(fieldErrors).length === 0 && (
           <Notice kind="error" title="Could not create the organization">

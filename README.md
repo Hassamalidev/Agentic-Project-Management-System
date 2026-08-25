@@ -116,6 +116,24 @@ transaction so a rolled-back action leaves no entry.
 
 Full matrix: [docs/003-permission-matrix.md](docs/003-permission-matrix.md).
 
+### The interface
+
+Built on the **Spiced chai** palette — `#FDFBD4`, `#D47E30`, `#8D5A2B`,
+`#825E34` — with warm neutrals derived from it rather than a generic grey ramp.
+Fraunces for display, Instrument Sans for the interface, JetBrains Mono for task
+keys; all self-hosted, no third-party font request. Light, dark and system
+themes.
+
+- **Command palette** — `⌘K` (or `/`) searches tasks and projects. Results are
+  scope-filtered by the API, so search cannot leak across tenants.
+- **My work** — the landing page: what is assigned to you, grouped into blocked,
+  overdue, in progress and up next, across every project.
+- **Kanban board** — drag-and-drop with optimistic moves; cards you cannot move
+  are drawn locked rather than looking identical to ones you can.
+- **Toasts, breadcrumbs, keyboard navigation** throughout.
+
+Design rationale and extension rules: [docs/006-design-system.md](docs/006-design-system.md).
+
 ---
 
 ## Verifying it
@@ -139,8 +157,9 @@ Browser-level, with screenshots (`npx playwright install chromium` once):
 
 ```bash
 cd frontend
-node e2e/ui-flow.mjs       ./shots <server.log>   # auth + RBAC, Admin vs Developer
-node e2e/delivery-flow.mjs ./shots <server.log>   # board, real drag-and-drop, scope
+npm run e2e:auth     -- <server.log>   # auth + RBAC, Admin vs Developer
+npm run e2e:delivery -- <server.log>   # board, real drag-and-drop, scope enforcement
+npm run e2e:demo                       # all five demo roles side by side
 ```
 
 Direct proof that RLS is not decorative:
@@ -159,6 +178,7 @@ docker exec -i pm_db psql -U pm_app -d pm_dev -c "SELECT count(*) FROM users;"
 | [001-architecture.md](docs/001-architecture.md) | Every decision, with the reasoning and the accepted costs |
 | [002-erd.md](docs/002-erd.md) | Schema, ERD, and how row-level security is wired |
 | [003-permission-matrix.md](docs/003-permission-matrix.md) | The matrix, where it is enforced, how to add a custom role |
+| [006-design-system.md](docs/006-design-system.md) | The Spiced chai palette, type, icons, and the rules that keep it coherent |
 | [004-deployment.md](docs/004-deployment.md) | Neon + Render + Vercel, and exactly where the free tiers bite |
 | [005-delivery-model.md](docs/005-delivery-model.md) | Projects, epics/sprints, the board, and what PROJECT/ASSIGNED scope means in SQL |
 

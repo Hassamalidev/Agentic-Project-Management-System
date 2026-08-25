@@ -68,12 +68,14 @@ const context = await browser.newContext({ viewport: { width: 1500, height: 950 
 const page = await context.newPage();
 page.on("pageerror", (e) => results.consoleErrors.push(String(e)));
 page.on("console", (m) => {
-  if (m.type() === "error" && !m.text().includes("401")) results.consoleErrors.push(m.text());
+  const text = m.text();
+  const infra = text.includes("401") || text.includes("ws://") || text.includes("WebSocket");
+  if (m.type() === "error" && !infra) results.consoleErrors.push(text);
 });
 
 try {
   // ---- Admin registers, verifies, invites a developer --------------------
-  await page.goto(`${SPA}/register`, { waitUntil: "networkidle" });
+  await page.goto(`${SPA}/register`, { waitUntil: "domcontentloaded" });
   await page.fill('input[name="organization_name"]', `Delivery Co ${suffix}`);
   await page.fill('input[name="full_name"]', "Ada Lovelace");
   await page.fill('input[name="email"]', adminEmail);
@@ -94,13 +96,13 @@ try {
     [API, verifyToken],
   );
 
-  await page.goto(`${SPA}/people`, { waitUntil: "networkidle" });
+  await page.goto(`${SPA}/people`, { waitUntil: "domcontentloaded" });
   await page.click("text=Invite person");
   await page.fill('input[name="email"]', devEmail);
   await page.fill('input[name="full_name"]', "Alan Turing");
   await page.selectOption("#invite-role", "developer");
   await page.click('form.card button[type="submit"]');
-  await page.waitForSelector(".notice-success", { timeout: 20000 });
+  await page.waitForSelector(".toast-success", { timeout: 20000 });
   record("developer invited", true);
 
   // ---- Admin creates a project -------------------------------------------
@@ -110,8 +112,11 @@ try {
   await page.fill('input[name="name"]', "Payments Platform");
   await page.fill('input[name="client_name"]', "Northwind Bank");
   await page.click('form.card button[type="submit"]');
-  await page.waitForSelector(".notice-success", { timeout: 20000 });
-  const bannerText = await page.textContent(".notice-success");
+  // Toasts stack, and the invite one may still be on screen, so match on the
+  // text rather than assuming the newest node is the only one.
+  const created = page.locator('.toast-success:has-text("Created")');
+  await created.waitFor({ timeout: 20000 });
+  const bannerText = await created.first().textContent();
   record("project created", bannerText.includes("PP"), bannerText.trim().slice(0, 60));
   await page.screenshot({ path: `${OUT}/10-projects.png`, fullPage: true });
 
@@ -128,14 +133,26 @@ try {
   ];
   for (const t of tasks) {
     await page.click("text=New task");
-    await page.fill('input[name="title"]', t.title);
+    // The form unmounts on submit and remounts on the next click. Waiting for a
+    // fresh, empty title field avoids filling the outgoing copy of the form.
+    const title = page.locator('input[name="title"]');
+    await title.waitFor({ state: "visible", timeout: 20000 });
+    await page.waitForFunction(
+      () => document.querySelector('input[name="title"]')?.value === "",
+      { timeout: 20000 },
+    );
+    await title.fill(t.title);
     await page.selectOption("#task-type", t.type);
     await page.selectOption("#task-priority", t.priority);
     await page.fill('input[name="story_points"]', t.points);
     await page.click('form.card button[type="submit"]');
-    await page.waitForTimeout(700);
+    await title.waitFor({ state: "detached", timeout: 20000 });
   }
-  await page.waitForSelector(".task-card", { timeout: 20000 });
+  await page
+    .waitForFunction(() => document.querySelectorAll(".task-card").length === 3, {
+      timeout: 20000,
+    })
+    .catch(() => {});
   const cardCount = await page.locator(".task-card").count();
   record("three tasks created", cardCount === 3, `${cardCount} cards on the board`);
   await page.screenshot({ path: `${OUT}/11-board-populated.png`, fullPage: true });
@@ -155,7 +172,7 @@ try {
   );
 
   // Reload proves the move was persisted, not just optimistic local state.
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForSelector(".task-card", { timeout: 20000 });
   const persisted = await (await page.locator(".board-column").all())[2]
     .locator(".task-card")
@@ -198,13 +215,13 @@ try {
   devPage.on("pageerror", (e) => results.consoleErrors.push(String(e)));
 
   await devPage.goto(`${SPA}/accept-invite?token=${encodeURIComponent(inviteToken)}`, {
-    waitUntil: "networkidle",
+    waitUntil: "domcontentloaded",
   });
   await devPage.fill('input[name="password"]', PASSWORD);
   await devPage.click('button[type="submit"]');
   await devPage.waitForURL(`${SPA}/`, { timeout: 20000 });
 
-  await devPage.goto(`${SPA}/projects`, { waitUntil: "networkidle" });
+  await devPage.goto(`${SPA}/projects`, { waitUntil: "domcontentloaded" });
   await devPage.waitForTimeout(600);
   const devProjectCount = await devPage.locator(".project-card").count();
   record(
@@ -217,7 +234,7 @@ try {
   // Admin adds them through the Team tab. Driving the UI rather than calling
   // the API from page.evaluate matters here: the access token lives in a JS
   // module variable, so an in-page fetch would be unauthenticated.
-  await page.goto(projectUrl, { waitUntil: "networkidle" });
+  await page.goto(projectUrl, { waitUntil: "domcontentloaded" });
   await page.click("button.tab:has-text('Team')");
   await page.waitForSelector('select[aria-label="Add a team member"]', { timeout: 20000 });
   // The select renders immediately with just its placeholder; the directory
@@ -238,13 +255,31 @@ try {
   if (!devOption) throw new Error("Developer not offered in the add-member list.");
   await page.selectOption('select[aria-label="Add a team member"]', devOption);
   await page.click("text=Add to project");
-  await page.waitForTimeout(1200);
+  await page
+    .waitForFunction(
+      () => document.querySelectorAll(".card table.table tbody tr").length === 2,
+      { timeout: 20000 },
+    )
+    .catch(() => {});
   const teamRows = await page.locator(".card table.table tbody tr").count();
-  record("admin adds the developer to the project", teamRows === 2, `${teamRows} members`);
+  const teamError =
+    (await page.locator(".notice-error, .toast-error").first().textContent().catch(() => "")) || "";
+  record(
+    "admin adds the developer to the project",
+    teamRows === 2,
+    teamRows === 2 ? "2 members" : `${teamRows} members ${teamError.trim().slice(0, 90)}`,
+  );
   await page.screenshot({ path: `${OUT}/17-team.png`, fullPage: true });
 
-  await devPage.reload({ waitUntil: "networkidle" });
-  await devPage.waitForTimeout(800);
+  await devPage.reload({ waitUntil: "domcontentloaded" });
+  // The session is restored from the refresh cookie before the project list is
+  // fetched, so poll for the card rather than assuming a fixed delay covers
+  // both round trips.
+  await devPage
+    .waitForFunction(() => document.querySelectorAll(".project-card").length > 0, {
+      timeout: 20000,
+    })
+    .catch(() => {});
   const devProjectAfter = await devPage.locator(".project-card").count();
   record(
     "developer sees the project once added as a member",

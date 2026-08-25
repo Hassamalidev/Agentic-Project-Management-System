@@ -4,3 +4,6 @@ dist/
 .env.local
 *.local
 .vercel
+
+# TypeScript incremental build cache
+*.tsbuildinfo

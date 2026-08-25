@@ -3,10 +3,13 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/auth/AuthContext";
+import { ToastProvider } from "@/components/Toaster";
 import { ApiError } from "@/lib/api";
 import App from "@/App";
-import "@/styles.css";
-import "@/styles-delivery.css";
+import "@/styles/fonts.css";
+import "@/styles/tokens.css";
+import "@/styles/app.css";
+import "@/styles/delivery.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,9 +36,11 @@ createRoot(container).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

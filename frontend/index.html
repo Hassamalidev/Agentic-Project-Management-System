@@ -4,7 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fffdf5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#16100a" media="(prefers-color-scheme: dark)" />
     <title>Project Manager</title>
+
+
+    <script>
+      // Applied before first paint so a dark-mode reload never flashes cream.
+      // Mirrors the logic in ThemeToggle; kept inline because a module import
+      // would already be too late.
+      (function () {
+        try {
+          var t = localStorage.getItem("pm.theme");
+          if (t === "light" || t === "dark") {
+            document.documentElement.setAttribute("data-theme", t);
+          }
+        } catch (e) {
+          /* private window or site data blocked; fall back to the OS setting */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

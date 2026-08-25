@@ -17,7 +17,7 @@ page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
 page.on("pageerror", (e) => consoleErrors.push(String(e)));
 
 // --- Register through the real UI -----------------------------------------
-await page.goto(`${SPA}/register`, { waitUntil: "networkidle" });
+await page.goto(`${SPA}/register`, { waitUntil: "domcontentloaded" });
 await page.fill('input[name="organization_name"]', `Acme Software ${suffix}`);
 await page.fill('input[name="full_name"]', "Ada Lovelace");
 await page.fill('input[name="email"]', adminEmail);
@@ -27,7 +27,9 @@ await page.click('button[type="submit"]');
 await page.waitForURL(`${SPA}/`, { timeout: 15000 });
 await page.waitForSelector(".stat-value", { timeout: 15000 });
 
-// Run the live permission probe so the screenshot shows real server verdicts.
+// The permission probe lives on /access now; the root is the work queue.
+await page.goto(`${SPA}/access`, { waitUntil: "domcontentloaded" });
+await page.waitForSelector(".stat-value", { timeout: 15000 });
 await page.click("text=Run check");
 await page.waitForSelector(".badge-ok, .badge-denied", { timeout: 15000 });
 await page.waitForTimeout(600);
@@ -55,7 +57,7 @@ if (verifyToken) {
 
 await page.click('a[href="/people"]');
 await page.waitForSelector("table.table", { timeout: 15000 });
-await page.reload({ waitUntil: "networkidle" });
+await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForSelector("table.table", { timeout: 15000 });
 await page.click("text=Invite person");
 const devEmail = `grace.${suffix}@example.com`;
@@ -64,9 +66,9 @@ await page.fill('input[name="full_name"]', "Grace Hopper");
 await page.fill('input[name="job_title"]', "Backend Engineer");
 await page.selectOption("#invite-role", "developer");
 await page.click('form.card button[type="submit"]');
-await page.waitForSelector(".notice-success, .notice-error", { timeout: 15000 });
-const banner = await page.textContent(".notice-success, .notice-error");
-if (!(await page.$(".notice-success"))) throw new Error(`Invite failed: ${banner}`);
+await page.waitForSelector(".toast", { timeout: 15000 });
+const banner = await page.textContent(".toast");
+if (!(await page.$(".toast-success"))) throw new Error(`Invite failed: ${banner}`);
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${OUT}/03-people-admin.png`, fullPage: true });
 
@@ -90,11 +92,13 @@ const devPage = await dev.newPage();
 devPage.on("pageerror", (e) => consoleErrors.push(String(e)));
 
 await devPage.goto(`${SPA}/accept-invite?token=${encodeURIComponent(inviteToken)}`, {
-  waitUntil: "networkidle",
+  waitUntil: "domcontentloaded",
 });
 await devPage.fill('input[name="password"]', password);
 await devPage.click('button[type="submit"]');
 await devPage.waitForURL(`${SPA}/`, { timeout: 15000 });
+await devPage.waitForSelector(".stat-value", { timeout: 15000 });
+await devPage.goto(`${SPA}/access`, { waitUntil: "domcontentloaded" });
 await devPage.waitForSelector(".stat-value", { timeout: 15000 });
 await devPage.click("text=Run check");
 await devPage.waitForSelector(".badge-ok, .badge-denied", { timeout: 15000 });
@@ -105,7 +109,7 @@ const devNav = await devPage.$$eval(".nav-link", (els) => els.map((e) => e.textC
 
 // A Developer typing the URL directly must still be refused by the UI guard,
 // and the API would refuse it independently.
-await devPage.goto(`${SPA}/audit`, { waitUntil: "networkidle" });
+await devPage.goto(`${SPA}/audit`, { waitUntil: "domcontentloaded" });
 await devPage.waitForTimeout(600);
 await devPage.screenshot({ path: `${OUT}/07-developer-blocked.png` });
 const blockedText = await devPage.textContent("body");

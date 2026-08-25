@@ -42,11 +42,15 @@ PEOPLE: tuple[tuple[str, str, str, str], ...] = (
     ("client@example.com", "Hank Scorpio", "Northwind Bank", "client"),
 )
 
-# (title, type, priority, points, column slug, assignee key, epic index)
-TASKS: tuple[tuple[str, TaskType, TaskPriority, int | None, str, str | None, int], ...] = (
-    ("Card capture endpoint", TaskType.STORY, TaskPriority.HIGH, 5, "done", "dev", 0),
-    ("Tokenise PANs at rest", TaskType.STORY, TaskPriority.URGENT, 8, "done", "dev2", 0),
-    ("3DS challenge flow", TaskType.STORY, TaskPriority.HIGH, 8, "in_review", "dev", 0),
+# (title, type, priority, points, column, assignee key, epic index, due in days)
+# Due offsets are relative to today: negatives are already overdue, which is
+# what makes the "needs attention" grouping on My work show real content.
+TASKS: tuple[
+    tuple[str, TaskType, TaskPriority, int | None, str, str | None, int, int | None], ...
+] = (
+    ("Card capture endpoint", TaskType.STORY, TaskPriority.HIGH, 5, "done", "dev", 0, -12),
+    ("Tokenise PANs at rest", TaskType.STORY, TaskPriority.URGENT, 8, "done", "dev2", 0, -9),
+    ("3DS challenge flow", TaskType.STORY, TaskPriority.HIGH, 8, "in_review", "dev", 0, 2),
     (
         "Retry policy for gateway timeouts",
         TaskType.TASK,
@@ -55,6 +59,7 @@ TASKS: tuple[tuple[str, TaskType, TaskPriority, int | None, str, str | None, int
         "in_progress",
         "dev2",
         0,
+        1,
     ),
     (
         "Webhook signature verification",
@@ -64,10 +69,29 @@ TASKS: tuple[tuple[str, TaskType, TaskPriority, int | None, str, str | None, int
         "in_progress",
         "dev",
         0,
+        -1,
     ),
-    ("Refund API returns 500 on partial", TaskType.BUG, TaskPriority.URGENT, 2, "todo", "dev2", 1),
-    ("Partial refund calculation", TaskType.STORY, TaskPriority.MEDIUM, 5, "todo", None, 1),
-    ("Refund audit trail", TaskType.TASK, TaskPriority.LOW, 3, "backlog", None, 1),
+    (
+        "Refund API returns 500 on partial",
+        TaskType.BUG,
+        TaskPriority.URGENT,
+        2,
+        "todo",
+        "dev2",
+        1,
+        -2,
+    ),
+    (
+        "Partial refund calculation",
+        TaskType.STORY,
+        TaskPriority.MEDIUM,
+        5,
+        "todo",
+        "project_manager",
+        1,
+        5,
+    ),
+    ("Refund audit trail", TaskType.TASK, TaskPriority.LOW, 3, "backlog", None, 1, None),
     (
         "Settlement reconciliation report",
         TaskType.STORY,
@@ -76,10 +100,29 @@ TASKS: tuple[tuple[str, TaskType, TaskPriority, int | None, str, str | None, int
         "backlog",
         None,
         1,
+        None,
     ),
-    ("Upgrade payment SDK to v4", TaskType.CHORE, TaskPriority.LOW, 2, "backlog", None, -1),
-    ("Spike: Apple Pay feasibility", TaskType.SPIKE, TaskPriority.LOWEST, 3, "backlog", None, -1),
-    ("Rate-limit the capture endpoint", TaskType.TASK, TaskPriority.MEDIUM, 3, "backlog", "dev", 0),
+    ("Upgrade payment SDK to v4", TaskType.CHORE, TaskPriority.LOW, 2, "backlog", None, -1, None),
+    (
+        "Spike: Apple Pay feasibility",
+        TaskType.SPIKE,
+        TaskPriority.LOWEST,
+        3,
+        "backlog",
+        "project_manager",
+        -1,
+        14,
+    ),
+    (
+        "Rate-limit the capture endpoint",
+        TaskType.TASK,
+        TaskPriority.MEDIUM,
+        3,
+        "backlog",
+        "dev",
+        0,
+        None,
+    ),
 )
 
 SUBTASKS: tuple[tuple[int, str], ...] = (
@@ -227,7 +270,7 @@ async def seed_demo(session) -> dict[str, str]:
     active_sprint = sprints[1]
 
     created: list[Task] = []
-    for title, task_type, priority, points, column, assignee_key, epic_index in TASKS:
+    for title, task_type, priority, points, column, assignee_key, epic_index, due_in in TASKS:
         state = states[column]
         number = await task_service.next_task_number(session, project.id)
         task = Task(
@@ -244,6 +287,7 @@ async def seed_demo(session) -> dict[str, str]:
             sprint_id=None if column == "backlog" else active_sprint.id,
             reporter_id=users["project_manager"].id,
             story_points=points,
+            due_date=date.today() + timedelta(days=due_in) if due_in is not None else None,
             position=await task_service.position_for_append(session, state_id=state.id),
         )
         task.state = state

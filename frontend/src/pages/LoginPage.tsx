@@ -31,8 +31,16 @@ export default function LoginPage() {
   return (
     <div className="auth-shell">
       <form className="card auth-card" onSubmit={onSubmit}>
-        <h1>Sign in</h1>
-        <p className="muted">Project management for software teams.</p>
+        <div className="auth-brand">
+          <span className="brand-mark" aria-hidden>PM</span>
+          <span>Project Manager</span>
+        </div>
+        <div>
+          <h1>Sign in</h1>
+          <p className="muted" style={{ margin: "0.15rem 0 0" }}>
+            Delivery, planning and access control for software teams.
+          </p>
+        </div>
 
         {error && (
           <Notice kind="error" title={errorTitle(error)}>

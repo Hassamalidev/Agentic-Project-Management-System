@@ -1,0 +1,594 @@
+/* =============================================================================
+   Projects, Kanban board, task drawer
+   =============================================================================
+   The board is where a PM tool is judged, so it gets the most deliberate
+   treatment: columns are rails rather than boxes, cards carry only what you can
+   act on at a glance, and colour is reserved for the two things that actually
+   change a decision — priority and blockage.
+   ========================================================================== */
+
+/* ---- Project cards ------------------------------------------------------- */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 0.9rem;
+}
+.project-card {
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.05rem 1.15rem;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+/* A colour bar keyed to the project, so a grid of projects is scannable by
+   shape and hue before any name is read. */
+.project-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--project-color, var(--chai-amber));
+}
+.project-card:hover {
+  border-color: var(--chai-clove);
+  transform: translateY(-1px);
+}
+.project-card h2 {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-variation-settings: "opsz" 24;
+}
+.project-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.project-card-foot {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 0.5rem;
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+.project-key {
+  display: inline-block;
+  padding: 0.12rem 0.4rem;
+  border-radius: var(--r-sm);
+  background: var(--project-color, var(--chai-cinnamon));
+  color: #fff8e6;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+.project-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.project-title h1 {
+  margin: 0;
+}
+
+/* ---- Board --------------------------------------------------------------- */
+.board-toolbar {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.board-toolbar .search {
+  min-width: 200px;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--paper-raised);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.filter-chip:hover {
+  border-color: var(--chai-clove);
+  color: var(--ink);
+}
+.filter-chip.on {
+  background: var(--accent-quiet);
+  border-color: var(--chai-amber);
+  color: var(--ink);
+}
+.filter-chip .icon {
+  color: currentColor;
+}
+
+.board {
+  display: flex;
+  gap: 0.7rem;
+  overflow-x: auto;
+  padding-bottom: 0.6rem;
+  align-items: flex-start;
+}
+.board-column {
+  flex: 0 0 252px;
+  background: var(--paper-sunken);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--r-lg);
+  padding: 0.6rem 0.55rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: calc(100vh - 300px);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.board-column.is-over {
+  border-color: var(--chai-amber);
+  background: var(--accent-quiet);
+}
+.board-column.over-wip {
+  border-color: var(--warn-line);
+}
+.column-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.3rem;
+}
+.column-head h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.column-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.column-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.column-meta {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0 0.3rem;
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+.column-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  overflow-y: auto;
+  min-height: 52px;
+  padding: 0 0.05rem 0.1rem;
+}
+.column-empty {
+  text-align: center;
+  padding: 1.1rem 0;
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+}
+
+.cat-todo {
+  background: var(--paper-tint);
+  color: var(--ink-faint);
+  border-color: var(--line);
+}
+.cat-in_progress {
+  background: var(--info-bg);
+  color: var(--info);
+  border-color: var(--info-line);
+}
+.cat-done {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-color: var(--ok-line);
+}
+
+/* ---- Task cards ---------------------------------------------------------- */
+.task-card {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 0.55rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.task-card.is-draggable {
+  cursor: grab;
+}
+.task-card.is-draggable:active {
+  cursor: grabbing;
+}
+.task-card:hover {
+  border-color: var(--chai-clove);
+}
+.task-card.is-dragging {
+  box-shadow: var(--shadow-drag);
+  border-color: var(--chai-amber);
+  transform: rotate(1.2deg);
+}
+/* Read-only cards say so quietly, rather than looking identical to ones the
+   viewer can actually move. */
+.task-card.is-locked {
+  background: var(--paper);
+  border-style: dashed;
+}
+.task-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--text-2xs);
+}
+.task-key {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  letter-spacing: 0.01em;
+}
+.task-title {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.4;
+  color: var(--ink);
+}
+.task-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.task-meta {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+.task-meta .icon {
+  color: var(--ink-faint);
+}
+.task-labels {
+  display: flex;
+  gap: 0.22rem;
+  flex-wrap: wrap;
+}
+.task-label {
+  font-size: var(--text-2xs);
+  padding: 0.04rem 0.34rem;
+  border-radius: 3px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.points {
+  font-family: var(--font-mono);
+  background: var(--paper-tint);
+  border-radius: var(--r-sm);
+  padding: 0.02rem 0.3rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.due {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.due.overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+.task-key-large {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Type marks are icons, not glyph substitutes; colour distinguishes them at
+   card size where the shape alone is too small to read. */
+.task-type {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.type-task {
+  color: var(--ink-faint);
+}
+.type-bug {
+  color: var(--danger);
+}
+.type-story {
+  color: var(--ok);
+}
+.type-chore {
+  color: var(--chai-clove);
+}
+.type-spike {
+  color: var(--chai-amber);
+}
+
+.prio {
+  display: inline-flex;
+}
+.prio-urgent {
+  color: var(--danger);
+}
+.prio-high {
+  color: var(--chai-amber);
+}
+.prio-medium,
+.prio-low,
+.prio-lowest {
+  color: var(--ink-faint);
+}
+.prio-badge-urgent {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+.prio-badge-high {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: var(--warn-line);
+}
+.prio-badge-medium {
+  background: var(--paper-tint);
+  color: var(--ink-muted);
+  border-color: var(--line);
+}
+.prio-badge-low,
+.prio-badge-lowest {
+  background: var(--info-bg);
+  color: var(--info);
+  border-color: var(--info-line);
+}
+
+/* ---- Progress ------------------------------------------------------------ */
+.progress {
+  height: 5px;
+  background: var(--paper-tint);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  margin: 0.5rem 0 0.35rem;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--chai-amber);
+  border-radius: var(--r-pill);
+  transition: width 0.25s ease;
+}
+.epic-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 0.35rem;
+  vertical-align: baseline;
+}
+.epic-card h2 {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+
+/* ---- Sprint rows --------------------------------------------------------- */
+.sprint-stats {
+  display: flex;
+  gap: 1.4rem;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.sprint-stat strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Task drawer --------------------------------------------------------- */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, #241a10 34%, transparent);
+  z-index: 60;
+  animation: fade-in 0.13s ease-out;
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(470px, 100vw);
+  background: var(--paper-raised);
+  border-left: 1px solid var(--line);
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-panel);
+  animation: slide-in 0.16s ease-out;
+}
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--paper-sunken);
+}
+.drawer-body {
+  padding: 1.15rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.05rem;
+}
+.drawer-body h2 {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  line-height: 1.25;
+}
+.drawer-description {
+  white-space: pre-wrap;
+  font-size: var(--text-base);
+  color: var(--ink-soft);
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  background: var(--paper-sunken);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-hairline);
+}
+.drawer-fields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  border-top: 1px solid var(--line-hairline);
+  padding-top: 0.85rem;
+}
+.drawer-row {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 32px;
+}
+.drawer-row dd {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.drawer-row select {
+  width: 100%;
+  padding: 0.32rem 0.5rem;
+  font-size: var(--text-sm);
+}
+.drawer-row select:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-soft);
+  padding-left: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.drawer section h3 {
+  margin-bottom: 0.4rem;
+}
+.dep-group h4 {
+  margin: 0.55rem 0 0.15rem;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(14px);
+    opacity: 0;
+  }
+}
+
+/* ---- My work ------------------------------------------------------------- */
+.work-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.9rem;
+  align-items: start;
+}
+.work-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.work-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-raised);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  color: var(--ink);
+  width: 100%;
+}
+.work-item:hover {
+  border-color: var(--chai-clove);
+  background: var(--paper-sunken);
+}
+.work-item-main {
+  flex: 1;
+  min-width: 0;
+}
+.work-item-title {
+  display: block;
+  font-size: var(--text-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-item-sub {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  margin-top: 0.1rem;
+}
+
+@media (max-width: 900px) {
+  .board-column {
+    flex-basis: 244px;
+    max-height: none;
+  }
+  .drawer {
+    width: 100vw;
+  }
+  .drawer-row {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+  .drawer-row select:disabled {
+    padding-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-card.is-dragging {
+    transform: none;
+  }
+}

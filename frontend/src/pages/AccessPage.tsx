@@ -1,7 +1,11 @@
 /**
- * Landing page. Doubles as the role-check surface asked for in Phase 1: it
- * shows exactly what the signed-in principal may do, resolved server-side, and
- * lets you probe an endpoint the current role should be refused.
+ * "My access" — what this role can actually do, proved rather than described.
+ *
+ * This was the landing page in Phase 1. It earns its place in the product, but
+ * not as the first screen someone sees each morning, so it now lives on its own
+ * route and My work took the root. The live probe stays: it calls real
+ * endpoints and reports the server's verdict, which is the only honest way to
+ * show a permission model.
  */
 
 import { useState } from "react";
@@ -28,7 +32,7 @@ const PROBES: { label: string; path: string; permission: string }[] = [
   { label: "Permission vocabulary", path: "/roles/permissions", permission: "permission:list" },
 ];
 
-export default function DashboardPage() {
+export default function AccessPage() {
   const { user, scopeFor } = useAuth();
   const [probes, setProbes] = useState<ProbeResult[]>([]);
   const [probing, setProbing] = useState(false);
@@ -84,20 +88,14 @@ export default function DashboardPage() {
     <div className="stack">
       <header className="page-header">
         <div>
-          <h1>{user.organization_name ?? "Platform"}</h1>
-          <p className="muted">
+          <h1>My access</h1>
+          <p className="lede">
+            What your roles allow, resolved from the database on every request.
             Signed in as {user.full_name} &middot;{" "}
-            {user.roles.map((r) => r.name).join(", ") || "no roles"}
+            {user.roles.map((r) => r.name).join(", ") || "no roles"}.
           </p>
         </div>
       </header>
-
-      {!user.is_email_verified && (
-        <Notice kind="warning" title="Email not verified">
-          Some actions, such as inviting teammates, stay locked until you confirm your
-          address. Check your inbox for the verification link.
-        </Notice>
-      )}
 
       <div className="grid-3">
         <div className="card stat">

@@ -34,6 +34,15 @@ engine = create_async_engine(
     # Neon's compute auto-suspends when idle; pre_ping discards connections that
     # died during suspension instead of surfacing them as request errors.
     pool_pre_ping=True,
+    connect_args={
+        # Without a bound, an unreachable database makes every request hang on
+        # the OS TCP timeout instead of failing. The exception handler turns a
+        # refusal into a 503 immediately, which is a far better answer than a
+        # request that never returns. Generous enough for a Neon compute that
+        # is waking from suspend, short enough that a genuinely dead host is
+        # reported rather than waited on.
+        "connect_timeout": settings.db_connect_timeout,
+    },
 )
 
 SessionLocal = async_sessionmaker(

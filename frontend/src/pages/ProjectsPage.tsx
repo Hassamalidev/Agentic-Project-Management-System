@@ -7,6 +7,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { Can } from "@/auth/Can";
 import { ApiError, api } from "@/lib/api";
 import { Button, EmptyState, Field, Notice, Spinner } from "@/components/ui";
+import { useToast } from "@/components/Toaster";
 import type { Page } from "@/lib/types";
 import type { Project, ProjectDetail } from "@/lib/pm-types";
 
@@ -14,7 +15,7 @@ export default function ProjectsPage() {
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const [banner, setBanner] = useState<string | null>(null);
+  const toast = useToast();
 
   const projects = useQuery({
     queryKey: ["projects"],
@@ -39,20 +40,12 @@ export default function ProjectsPage() {
         </Can>
       </header>
 
-      {banner && (
-        <Notice kind="success">
-          {banner}{" "}
-          <button className="link-button" onClick={() => setBanner(null)}>
-            dismiss
-          </button>
-        </Notice>
-      )}
 
       {creating && (
         <CreateProjectForm
           onDone={(project) => {
             setCreating(false);
-            setBanner(`Created ${project.key} — ${project.name}.`);
+            toast.success(`Created ${project.key}`, project.name);
             void queryClient.invalidateQueries({ queryKey: ["projects"] });
           }}
         />

@@ -36,6 +36,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { useDroppable } from "@dnd-kit/core";
 import type { Board as BoardData, Task } from "@/lib/pm-types";
 import { TaskCard } from "./TaskCard";
+import { trimPoints } from "./Avatar";
+import { Icon } from "./Icon";
 
 export interface MovePayload {
   taskId: string;
@@ -164,6 +166,7 @@ export function Board({ board, canMoveTask, onMove, onOpenTask, movingTaskId }: 
                   canMove={canMoveTask(task)}
                   onOpen={onOpenTask}
                   pending={movingTaskId === task.id}
+                  locked={!canMoveTask(task)}
                 />
               ))}
             </SortableContext>
@@ -218,9 +221,10 @@ function Column({
       </header>
       <div className="column-meta muted">
         <span className={`badge cat-${category}`}>{category.replace(/_/g, " ")}</span>
-        {points && <span>{points} pts</span>}
+        {points && <span>{trimPoints(points)} pts</span>}
         {overLimit && (
           <span className="badge badge-warn" title="Work-in-progress limit exceeded">
+            <Icon name="alert" size={10} />
             over WIP
           </span>
         )}
@@ -235,11 +239,13 @@ function SortableCard({
   canMove,
   onOpen,
   pending,
+  locked = false,
 }: {
   task: Task;
   canMove: boolean;
   onOpen: (id: string) => void;
   pending: boolean;
+  locked?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -261,7 +267,7 @@ function SortableCard({
 
   return (
     <div ref={setNodeRef} style={style} {...dragProps}>
-      <TaskCard task={task} onOpen={onOpen} draggable={canMove} />
+      <TaskCard task={task} onOpen={onOpen} draggable={canMove} locked={locked} />
     </div>
   );
 }

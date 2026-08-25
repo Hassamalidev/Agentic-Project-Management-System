@@ -1,0 +1,35 @@
+/* =============================================================================
+   Typefaces — self-hosted
+   =============================================================================
+   These were loaded from the Google Fonts CDN in the first pass. That turned
+   out to be a real availability bug rather than a preference: a stylesheet in
+   <head> blocks script execution, so when fonts.googleapis.com was slow the
+   module script never ran and the application did not mount at all. The
+   fallback stacks never got a chance to help, because there was nothing
+   rendered to fall back *in*.
+
+   Serving the files from our own origin removes the third-party request
+   entirely — nothing to be slow, nothing to be blocked, no data leaving to a
+   third party on page load, and one less thing between a cold Render instance
+   and a first paint.
+
+   Only latin is imported where the packages offer it. Fraunces ships subsets in
+   one entry; the browser fetches only the range it needs, so the unused subsets
+   sit in the build without ever being downloaded.
+   ========================================================================== */
+
+/* Display. The opsz axis (optical sizing) is the one that earns its weight
+   here: it is what keeps the face warm at 32px and still readable at 15px.
+   The heavier "full" cut carries SOFT and WONK too, at nearly double the file
+   size, for an effect nobody would notice in a project board. */
+@import "@fontsource-variable/fraunces/opsz.css";
+
+/* Interface. Three weights, no italics — nothing in this product sets italic
+   type, and shipping faces that never render is just payload. */
+@import "@fontsource/instrument-sans/latin-400.css";
+@import "@fontsource/instrument-sans/latin-500.css";
+@import "@fontsource/instrument-sans/latin-600.css";
+
+/* Task keys, identifiers and diffs. */
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";

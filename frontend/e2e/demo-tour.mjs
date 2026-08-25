@@ -21,7 +21,7 @@ for (const [email, label] of ROLES) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
 
-  await page.goto(`${SPA}/login`, { waitUntil: "networkidle" });
+  await page.goto(`${SPA}/login`, { waitUntil: "domcontentloaded" });
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="password"]', PASSWORD);
   await page.click('button[type="submit"]');
@@ -29,12 +29,18 @@ for (const [email, label] of ROLES) {
   await page.waitForSelector(".stat-value", { timeout: 25000 });
 
   const nav = await page.$$eval(".nav-link", (els) => els.map((e) => e.textContent.trim()));
-  const permCount = await page.$eval(".grid-3 .stat:nth-child(2) .stat-value", (e) => e.textContent.trim());
+  // Effective-permission count now lives on the access page.
+  await page.goto(`${SPA}/access`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".stat-value", { timeout: 25000 });
+  const permCount = await page.$eval(
+    ".grid-3 .stat:nth-child(2) .stat-value",
+    (e) => e.textContent.trim(),
+  );
 
   let boardCards = "n/a";
   let draggable = "n/a";
   if (nav.includes("Projects")) {
-    await page.goto(`${SPA}/projects`, { waitUntil: "networkidle" });
+    await page.goto(`${SPA}/projects`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(900);
     const projects = await page.locator(".project-card").count();
     if (projects > 0) {
