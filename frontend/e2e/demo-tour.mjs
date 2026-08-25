@@ -41,7 +41,16 @@ for (const [email, label] of ROLES) {
   let draggable = "n/a";
   if (nav.includes("Projects")) {
     await page.goto(`${SPA}/projects`, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(900);
+    // Wait for the list to settle rather than guessing: a card, or the empty
+    // state that means this role genuinely has no projects.
+    await page
+      .waitForFunction(
+        () =>
+          document.querySelector(".project-card") !== null ||
+          document.querySelector(".empty-state") !== null,
+        { timeout: 25000 },
+      )
+      .catch(() => {});
     const projects = await page.locator(".project-card").count();
     if (projects > 0) {
       await page.locator(".project-card").first().click();
