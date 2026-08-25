@@ -60,9 +60,11 @@ sleeps.
 
 ### Neon free tier: 0.5 GB storage
 
-`audit_logs` is the table that grows. It stores only changed fields, not whole
-rows, which is the main reason this is not already a problem. Phase 4 should add
-a retention policy — archive or delete entries older than N months.
+`audit_logs` is the table that grows fastest, and Phase 2a added delivery events
+to it (task moves, sprint transitions). It stores only changed fields, not whole
+rows, which is the main reason this is not already a problem. A retention policy
+— archive or delete entries older than N months — should land before the log
+outgrows the tier.
 
 ### Render free tier: 512 MB RAM, shared CPU
 
@@ -83,9 +85,11 @@ Render's free plan has neither. Consequences for later phases:
 
 ### Ephemeral filesystem
 
-Anything written to disk disappears on the next deploy. **Phase 2 file
-attachments cannot use local disk.** That decision is still open — Cloudflare R2
-(10 GB free, no egress fees) is the obvious candidate.
+Anything written to disk disappears on the next deploy, so attachments cannot
+use local disk. **Decided: Cloudflare R2** (10 GB free, no egress fees) with
+presigned uploads — the browser PUTs directly to R2 and the backend stores only
+metadata, so file bytes never pass through the 512 MB instance. Implemented in
+Phase 2b.
 
 ---
 
@@ -112,7 +116,7 @@ session-level locks migrations need.
 **Row-level security on Neon.** Neon's default role is not a superuser but *is*
 the table owner, and `FORCE ROW LEVEL SECURITY` (set by the migration) does bind
 the owner — so RLS works with a single role. Startup will log
-`rls_enforced role=<your role> tables=4`.
+`rls_enforced role=<your role> tables=14`.
 
 For a stronger separation, create a reduced role in Neon's SQL editor:
 
@@ -121,7 +125,7 @@ CREATE ROLE pm_app WITH LOGIN PASSWORD '<generate one>' NOSUPERUSER NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO pm_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pm_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pm_app;
--- So tables added in Phase 2 are granted automatically:
+-- So tables added in later phases are granted automatically:
 ALTER DEFAULT PRIVILEGES FOR ROLE <owner> IN SCHEMA public
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO pm_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE <owner> IN SCHEMA public
