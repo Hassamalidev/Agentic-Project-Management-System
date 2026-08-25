@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: pm_db
+    environment:
+      POSTGRES_USER: pm
+      POSTGRES_PASSWORD: pm
+      POSTGRES_DB: pm_dev
+    ports:
+      # 5433 on the host: a locally installed PostgreSQL service commonly owns
+      # 5432 and would silently shadow this container.
+      - "5433:5432"
+    volumes:
+      - pm_pgdata:/var/lib/postgresql/data
+      # Creates the non-superuser role the API connects as. Runs only on first
+      # initialisation of the volume - see the file for why it exists.
+      - ./docker/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pm -d pm_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pm_pgdata:

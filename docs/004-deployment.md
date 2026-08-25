@@ -1,0 +1,254 @@
+# Deployment & free-tier constraints
+
+Everything here runs on free tiers. This document is mostly about where those
+tiers bite, so decisions get made deliberately rather than discovered in
+production.
+
+## Topology
+
+```
+Browser
+   │  (one origin — cookies are first-party)
+   ▼
+Vercel  app.vercel.app
+   ├── /            → static SPA build
+   └── /api/*       → rewrite → Render
+                              │
+                       Render  pm-api.onrender.com
+                              │
+                              ▼
+                       Neon  ep-xxx-pooler.neon.tech
+```
+
+The Vercel rewrite is load-bearing. Without it the browser talks to two origins,
+the refresh cookie becomes third-party, and it must be `SameSite=None` — at which
+point Safari's ITP and Brave block it by default and a slice of users silently
+lose their session. The rewrite costs one edge hop (~20–40 ms) and buys
+first-party cookies plus no CORS preflight on every mutation.
+
+---
+
+## What will bite you
+
+### Render free tier sleeps after ~15 minutes idle
+
+The next request pays **30–60 seconds** of cold start. There is no free fix.
+Options, honestly ranked:
+
+1. Accept it. For internal tooling with a known user base this is usually fine.
+2. Ping `/health/live` every 10 minutes from an external free scheduler
+   (GitHub Actions cron, UptimeRobot). Against the spirit of the free tier and
+   Render may throttle it, but it works.
+3. Pay $7/month. This is the only clean fix.
+
+`/health/live` never touches the database, so a keep-alive pinger does not also
+keep Neon awake — point uptime monitors there, not at `/health/ready`.
+
+### Neon compute auto-suspends after ~5 minutes idle
+
+First query after a suspend takes several seconds. Mitigations in place:
+
+- `pool_pre_ping=True` discards connections killed during suspension instead of
+  surfacing them as request errors.
+- `DB_POOL_RECYCLE=280` keeps connections below the idle cutoff.
+- Small pool (`5 + 5`) because Neon's free tier caps connections.
+
+A cold Render instance hitting a suspended Neon compute means the first request
+after a quiet period can take close to a minute. This is the single worst
+free-tier experience in the stack, and it is a stacking of two independent
+sleeps.
+
+### Neon free tier: 0.5 GB storage
+
+`audit_logs` is the table that grows. It stores only changed fields, not whole
+rows, which is the main reason this is not already a problem. Phase 4 should add
+a retention policy — archive or delete entries older than N months.
+
+### Render free tier: 512 MB RAM, shared CPU
+
+- `--workers 1`. A second worker roughly doubles the memory floor.
+- Argon2 at 19 MiB per hash rather than the 64 MiB default. Ten concurrent
+  logins at the default would be 640 MB — instant OOM.
+
+### No background workers, no cron
+
+Render's free plan has neither. Consequences for later phases:
+
+| Feature | Status on free tier |
+|---|---|
+| Transactional email | Works — `BackgroundTask`, best-effort (Phase 1) |
+| Notification agent (Phase 5) | **Needs an external trigger.** GitHub Actions cron hitting an authenticated endpoint is the free option |
+| Sprint risk / standup digests (Phase 5) | Same — compute on request, or trigger externally |
+| Materialised view refresh (Phase 4) | Same. Prefer indexed queries over materialised views until measurement says otherwise |
+
+### Ephemeral filesystem
+
+Anything written to disk disappears on the next deploy. **Phase 2 file
+attachments cannot use local disk.** That decision is still open — Cloudflare R2
+(10 GB free, no egress fees) is the obvious candidate.
+
+---
+
+## Setting it up
+
+### 1. Neon
+
+Create a project. You get a connection string like:
+
+```
+postgresql://user:pass@ep-xxx-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
+```
+
+Convert it for SQLAlchemy by inserting the driver:
+
+```
+postgresql+psycopg://user:pass@ep-xxx-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
+```
+
+Use the **pooled** host (with `-pooler`). Alembic rewrites it to the direct
+endpoint automatically, because transaction-mode PgBouncer cannot run the
+session-level locks migrations need.
+
+**Row-level security on Neon.** Neon's default role is not a superuser but *is*
+the table owner, and `FORCE ROW LEVEL SECURITY` (set by the migration) does bind
+the owner — so RLS works with a single role. Startup will log
+`rls_enforced role=<your role> tables=4`.
+
+For a stronger separation, create a reduced role in Neon's SQL editor:
+
+```sql
+CREATE ROLE pm_app WITH LOGIN PASSWORD '<generate one>' NOSUPERUSER NOBYPASSRLS;
+GRANT USAGE ON SCHEMA public TO pm_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pm_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pm_app;
+-- So tables added in Phase 2 are granted automatically:
+ALTER DEFAULT PRIVILEGES FOR ROLE <owner> IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO pm_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE <owner> IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO pm_app;
+```
+
+Then set `DATABASE_URL` to `pm_app` and `MIGRATION_DATABASE_URL` to the owner.
+
+### 2. Render
+
+New → Blueprint → point at the repo. `render.yaml` declares everything except
+the secrets, which are marked `sync: false` and must be filled in the dashboard:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Neon pooled URL with `+psycopg` |
+| `MIGRATION_DATABASE_URL` | Only if using a separate reduced role |
+| `EMAIL_BACKEND` | `brevo` or `resend` — `console` is refused in production |
+| `BREVO_API_KEY` / `RESEND_API_KEY` | From the provider |
+| `EMAIL_FROM` | A verified sender address |
+| `FRONTEND_BASE_URL` | Your Vercel URL — this builds the links inside emails |
+| `CORS_ORIGINS` | Your Vercel URL (unused while the rewrite is in place, but correct to set) |
+
+`SECRET_KEY` is generated by Render and persists across deploys. **Rotating it
+invalidates every access token in circulation.**
+
+Migrations and seeding run in the start command, not at build — Render's build
+step has no database access. Seeding is idempotent.
+
+### 3. Vercel
+
+New Project → point at the repo → root directory `frontend`. It detects Vite.
+
+**Edit `vercel.json` first** and replace `REPLACE-ME.onrender.com` with your
+actual Render hostname. Getting this wrong is the most likely deployment failure:
+the SPA loads, every API call 404s, and nothing in the browser console explains
+why.
+
+### 4. Create the platform account
+
+Super Admin has no organization, so there is no organization context in which to
+authorize creating it — it cannot be done through the API. Run it against the
+production database from your machine:
+
+```bash
+cd backend
+DATABASE_URL="<neon url>" python -m app.cli.manage create-superadmin --email you@example.com
+```
+
+Omitting `--password` prompts, which keeps it out of shell history.
+
+---
+
+## Local development
+
+```bash
+# 1. Database (host port 5433 — 5432 is often taken by a local Postgres install)
+docker compose up -d db
+
+# 2. Backend
+cd backend
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[dev]"     # POSIX: .venv/bin/python
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(64))"   # paste into SECRET_KEY
+.venv/Scripts/python -m alembic upgrade head
+.venv/Scripts/python -m app.cli.manage seed
+.venv/Scripts/python -m uvicorn app.main:app --port 8010 --reload
+
+# 3. Frontend
+cd ../frontend
+npm install
+npm run dev            # http://localhost:5173
+```
+
+Open http://localhost:5173 and register. `EMAIL_BACKEND=console` prints
+verification, reset and invite links to the backend's stdout — copy them from
+there.
+
+**On Windows, `--reload` is required.** uvicorn selects `SelectorEventLoop` only
+when supervising a subprocess, and psycopg's async mode refuses the Windows
+default `ProactorEventLoop`. Without `--reload` every request fails with a
+psycopg interface error. Render runs Linux, so this is development-only.
+
+### Verifying it works
+
+```bash
+cd backend
+.venv/Scripts/python -m pytest tests/test_permissions.py -q     # 31 unit tests
+.venv/Scripts/python tests/smoke_e2e.py --base-url http://127.0.0.1:8010 \
+    --log /path/to/server.log                                   # 74 live checks
+```
+
+The smoke test reads verification and invite tokens out of the server log, so
+point `--log` at wherever you redirected uvicorn's stdout.
+
+Browser-level flow (needs `npx playwright install chromium` once):
+
+```bash
+cd frontend
+node e2e/ui-flow.mjs ./shots /path/to/server.log
+```
+
+It registers, invites a developer, signs in as both, and screenshots each role's
+view — including a Developer being refused at `/audit`.
+
+---
+
+## Health endpoints
+
+| Path | Touches DB | Use for |
+|---|---|---|
+| `/health/live` | No | Uptime monitors, Render health check, keep-alive pings |
+| `/health/ready` | Yes | Deploy verification. Reports DB latency — and **wakes a suspended Neon compute**, so poll it sparingly |
+| `/health` | No | Alias for `/health/live` |
+
+---
+
+## Operational notes
+
+- **Logs.** `LOG_JSON=true` in production; Render captures stdout. Every line
+  carries a `request_id`, echoed to clients in the `X-Request-ID` header and in
+  every error body — a user reporting "it failed" can hand over one string that
+  finds the exact request.
+- **`/docs` is disabled in production** (`docs_url=None` when
+  `ENVIRONMENT=production`). `/openapi.json` stays available.
+- **Startup aborts in production if RLS is not enforced.** If Render will not
+  boot and the log says `Row-level security is not enforced`, the app is
+  connecting as a superuser or `BYPASSRLS` role. Fix the role, or set
+  `ENABLE_RLS=false` to consciously accept application-level isolation only.

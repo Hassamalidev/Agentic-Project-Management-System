@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+.vercel/
+
+# Environment — .env.example is committed, real .env files are not
+.env
+.env.*
+!.env.example
+
+# Local artefacts
+*.log
+shots/

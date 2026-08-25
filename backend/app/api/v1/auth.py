@@ -1,0 +1,319 @@
+"""Authentication endpoints.
+
+Every route here is unauthenticated except ``/me``, ``/logout`` and
+``/change-password``. The unauthenticated ones use :data:`UnscopedDb`, which is
+the only place in the codebase permitted to read across tenants.
+
+Enumeration policy: ``/forgot-password`` and ``/resend-verification`` always
+return 202 regardless of whether the address exists, so they cannot be used to
+discover which emails are registered. ``/register`` deliberately does not follow
+that rule - see the note in ``services.auth.register_organization``.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+import structlog
+from fastapi import APIRouter, BackgroundTasks, Cookie, Response, status
+
+from app.api.deps import CurrentPrincipal, RequestMetaDep, UnscopedDb, commit_unscoped
+from app.core.config import settings
+from app.core.cookies import clear_refresh_cookie, set_refresh_cookie
+from app.core.errors import AuthenticationError
+from app.models.token import VerificationPurpose
+from app.schemas.auth import (
+    AcceptInviteRequest,
+    ChangePasswordRequest,
+    ForgotPasswordRequest,
+    LoginRequest,
+    RegisterRequest,
+    ResendVerificationRequest,
+    ResetPasswordRequest,
+    TokenResponse,
+    UserContext,
+    VerifyEmailRequest,
+)
+from app.schemas.common import ErrorResponse, MessageResponse
+from app.services import auth as auth_service
+from app.services import email as email_service
+
+log = structlog.get_logger(__name__)
+
+router = APIRouter(
+    prefix="/auth",
+    tags=["auth"],
+    responses={
+        401: {"model": ErrorResponse, "description": "Not authenticated"},
+        422: {"model": ErrorResponse, "description": "Validation error"},
+    },
+)
+
+RefreshCookie = Annotated[str | None, Cookie(alias=settings.refresh_cookie_name)]
+
+
+async def _token_response(session, user, issued, response: Response) -> TokenResponse:
+    """Set the refresh cookie and build the token payload.
+
+    The user is re-read with eager loads because the caller has just committed;
+    relying on the in-memory instance's relationships here is what produces
+    MissingGreenlet errors during serialization.
+    """
+    set_refresh_cookie(response, issued.refresh_token)
+    user = await auth_service.get_user_by_id(session, user.id) or user
+    context = await auth_service.build_user_context(session, user)
+    return TokenResponse(
+        access_token=issued.access_token,
+        expires_at=issued.access_expires_at,
+        expires_in=settings.access_token_ttl_minutes * 60,
+        user=UserContext(**context),
+    )
+
+
+@router.post(
+    "/register",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create an organization and its first Admin",
+    responses={409: {"model": ErrorResponse, "description": "Email or slug already in use"}},
+)
+async def register(
+    payload: RegisterRequest,
+    response: Response,
+    background: BackgroundTasks,
+    db: UnscopedDb,
+    meta: RequestMetaDep,
+) -> TokenResponse:
+    user, org, verify_token = await auth_service.register_organization(
+        db,
+        organization_name=payload.organization_name,
+        organization_slug=payload.organization_slug,
+        full_name=payload.full_name,
+        email=payload.email,
+        password=payload.password,
+        meta=meta,
+    )
+    issued = await auth_service.issue_session(db, user=user, meta=meta)
+    await commit_unscoped(db)
+
+    # Sent after the response so a slow provider cannot stall signup. On Render's
+    # free tier the worker is the same process, so this is best-effort: if the
+    # instance is spun down mid-flight the mail is lost and the user re-requests.
+    background.add_task(
+        email_service.send_email,
+        email_service.verification_email(
+            to=user.email, full_name=user.full_name, token=verify_token
+        ),
+    )
+    log.info("organization_registered", org=org.slug, user=user.email)
+    return await _token_response(db, user, issued, response)
+
+
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    summary="Exchange credentials for an access token + refresh cookie",
+)
+async def login(
+    payload: LoginRequest,
+    response: Response,
+    db: UnscopedDb,
+    meta: RequestMetaDep,
+) -> TokenResponse:
+    user = await auth_service.authenticate(
+        db, email=payload.email, password=payload.password, meta=meta
+    )
+    issued = await auth_service.issue_session(db, user=user, meta=meta)
+    await commit_unscoped(db)
+    return await _token_response(db, user, issued, response)
+
+
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    summary="Rotate the refresh cookie and mint a new access token",
+)
+async def refresh(
+    response: Response,
+    db: UnscopedDb,
+    meta: RequestMetaDep,
+    refresh_token: RefreshCookie = None,
+) -> TokenResponse:
+    if not refresh_token:
+        raise AuthenticationError("No session cookie present.", code="refresh_missing")
+    try:
+        user, issued = await auth_service.rotate_refresh_token(
+            db, raw_token=refresh_token, meta=meta
+        )
+    except AuthenticationError:
+        await commit_unscoped(db)  # persist the revocations written by reuse detection
+        clear_refresh_cookie(response)
+        raise
+    await commit_unscoped(db)
+    return await _token_response(db, user, issued, response)
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke the current session",
+)
+async def logout(
+    response: Response,
+    db: UnscopedDb,
+    refresh_token: RefreshCookie = None,
+) -> None:
+    """Idempotent: logging out twice, or with no cookie present, still returns 204."""
+    if refresh_token:
+        await auth_service.revoke_session(db, raw_token=refresh_token, reason="logout")
+        await commit_unscoped(db)
+    # Returning None lets FastAPI build the 204 and merge the Set-Cookie header
+    # this call just wrote onto the injected response.
+    clear_refresh_cookie(response)
+
+
+@router.post(
+    "/verify-email",
+    response_model=MessageResponse,
+    summary="Confirm an email address using the emailed token",
+)
+async def verify_email(
+    payload: VerifyEmailRequest, db: UnscopedDb, meta: RequestMetaDep
+) -> MessageResponse:
+    user = await auth_service.verify_email(db, raw_token=payload.token, meta=meta)
+    await commit_unscoped(db)
+    log.info("email_verified", user=user.email)
+    return MessageResponse(message="Email address verified.")
+
+
+@router.post(
+    "/resend-verification",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=MessageResponse,
+    summary="Re-send the verification email",
+)
+async def resend_verification(
+    payload: ResendVerificationRequest,
+    background: BackgroundTasks,
+    db: UnscopedDb,
+    meta: RequestMetaDep,
+) -> MessageResponse:
+    user = await auth_service.get_user_by_email(db, payload.email)
+    if user and not user.is_email_verified:
+        token = await auth_service.create_verification_token(
+            db, user=user, purpose=VerificationPurpose.EMAIL_VERIFICATION
+        )
+        await commit_unscoped(db)
+        background.add_task(
+            email_service.send_email,
+            email_service.verification_email(to=user.email, full_name=user.full_name, token=token),
+        )
+    return MessageResponse(message="If that address needs verification, a new link has been sent.")
+
+
+@router.post(
+    "/forgot-password",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=MessageResponse,
+    summary="Start a password reset",
+)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    db: UnscopedDb,
+    meta: RequestMetaDep,
+) -> MessageResponse:
+    user = await auth_service.get_user_by_email(db, payload.email)
+    if user and user.password_hash:
+        token = await auth_service.create_verification_token(
+            db, user=user, purpose=VerificationPurpose.PASSWORD_RESET
+        )
+        await commit_unscoped(db)
+        background.add_task(
+            email_service.send_email,
+            email_service.password_reset_email(
+                to=user.email, full_name=user.full_name, token=token
+            ),
+        )
+    else:
+        log.info("password_reset_requested_unknown_email", email=payload.email)
+    return MessageResponse(
+        message="If an account exists for that address, a reset link has been sent."
+    )
+
+
+@router.post(
+    "/reset-password",
+    response_model=MessageResponse,
+    summary="Complete a password reset",
+)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    response: Response,
+    db: UnscopedDb,
+    meta: RequestMetaDep,
+) -> MessageResponse:
+    user = await auth_service.reset_password(
+        db, raw_token=payload.token, new_password=payload.password, meta=meta
+    )
+    await commit_unscoped(db)
+    clear_refresh_cookie(response)
+    log.info("password_reset_completed", user=user.email)
+    return MessageResponse(message="Password updated. Sign in with your new password.")
+
+
+@router.post(
+    "/accept-invite",
+    response_model=TokenResponse,
+    summary="Set a password and activate an invited account",
+)
+async def accept_invite(
+    payload: AcceptInviteRequest,
+    response: Response,
+    db: UnscopedDb,
+    meta: RequestMetaDep,
+) -> TokenResponse:
+    user = await auth_service.accept_invite(
+        db,
+        raw_token=payload.token,
+        password=payload.password,
+        full_name=payload.full_name,
+        meta=meta,
+    )
+    issued = await auth_service.issue_session(db, user=user, meta=meta)
+    await commit_unscoped(db)
+    return await _token_response(db, user, issued, response)
+
+
+@router.post(
+    "/change-password",
+    response_model=MessageResponse,
+    summary="Change your own password (ends all sessions)",
+)
+async def change_password(
+    payload: ChangePasswordRequest,
+    response: Response,
+    principal: CurrentPrincipal,
+) -> MessageResponse:
+    count = await auth_service.change_password(
+        principal.db,
+        user=principal.user,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+        meta=principal.meta,
+    )
+    await principal.commit()
+    clear_refresh_cookie(response)
+    return MessageResponse(
+        message=f"Password updated. {count} session(s) were signed out - please sign in again."
+    )
+
+
+@router.get(
+    "/me",
+    response_model=UserContext,
+    summary="The signed-in user, their roles and their effective permissions",
+)
+async def me(principal: CurrentPrincipal) -> UserContext:
+    context = await auth_service.build_user_context(principal.db, principal.user)
+    return UserContext(**context)

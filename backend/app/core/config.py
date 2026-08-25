@@ -1,0 +1,115 @@
+"""Application settings, loaded from environment / .env file."""
+
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", case_sensitive=False
+    )
+
+    # ---- Application ----
+    environment: Literal["development", "staging", "production"] = "development"
+    debug: bool = False
+    log_level: str = "INFO"
+    log_json: bool = False
+    api_v1_prefix: str = "/api/v1"
+
+    # ---- Database ----
+    # Runtime connection. Must be a role WITHOUT superuser and WITHOUT
+    # BYPASSRLS, or the row-level security policies are silently inert.
+    database_url: str = "postgresql+psycopg://pm_app:pm_app@localhost:5433/pm_dev"
+    # Alembic connection. Needs DDL rights, so it is the schema owner. Falls
+    # back to database_url when unset (correct on Neon, where the app role is
+    # the owner and RLS is enforced through FORCE ROW LEVEL SECURITY).
+    migration_database_url: str | None = None
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_pool_recycle: int = 280
+    enable_rls: bool = True
+
+    # ---- Security ----
+    secret_key: str = Field(min_length=16)
+    access_token_ttl_minutes: int = 15
+    refresh_token_ttl_days: int = 7
+    email_verify_ttl_hours: int = 24
+    password_reset_ttl_minutes: int = 30
+    jwt_algorithm: str = "HS256"
+    jwt_issuer: str = "pm-backend"
+
+    argon2_memory_kib: int = 19456
+    argon2_time_cost: int = 2
+    argon2_parallelism: int = 1
+
+    # ---- Cookies ----
+    cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    cookie_domain: str | None = None
+    refresh_cookie_name: str = "pm_refresh"
+    refresh_cookie_path: str = "/api/v1/auth"
+
+    # ---- CORS ----
+    # NoDecode suppresses pydantic-settings' default JSON decoding for complex
+    # types, which would otherwise reject the comma-separated form before the
+    # validator below ever runs. Both "a,b" and '["a","b"]' are accepted.
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+
+    # ---- Frontend ----
+    frontend_base_url: str = "http://localhost:5173"
+
+    # ---- Email ----
+    email_backend: Literal["console", "resend", "brevo"] = "console"
+    email_from: str = "no-reply@example.com"
+    email_from_name: str = "Project Manager"
+    resend_api_key: str | None = None
+    brevo_api_key: str | None = None
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, v: object) -> object:
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("["):
+                import json
+
+                return json.loads(v)
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @field_validator(
+        "cookie_domain",
+        "resend_api_key",
+        "brevo_api_key",
+        "migration_database_url",
+        mode="before",
+    )
+    @classmethod
+    def _empty_to_none(cls, v: object) -> object:
+        """Treat blank as unset, and tolerate a stray trailing comment.
+
+        python-dotenv leaves an inline "# ..." in place when the value itself is
+        empty, which once produced a literal comment as the cookie Domain.
+        """
+        if isinstance(v, str):
+            v = v.split("#", 1)[0].strip()
+        return None if v == "" else v
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def alembic_url(self) -> str:
+        return self.migration_database_url or self.database_url
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]
+
+
+settings = get_settings()

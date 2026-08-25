@@ -1,0 +1,91 @@
+# Render blueprint. Deploy with: render.com -> New -> Blueprint -> point at this repo.
+#
+# Free-tier realities this file is shaped around:
+#   * The instance sleeps after ~15 minutes with no traffic. The next request
+#     pays a 30-60s cold start. There is no way around it on the free plan;
+#     a paid instance or an external keep-alive pinger is the only fix.
+#   * 512 MB RAM, shared CPU. Hence workers: 1 and the tuned Argon2 parameters.
+#   * The filesystem is ephemeral. Never write uploads or SQLite here - they
+#     disappear on every deploy. (Phase 2 file attachments will need object
+#     storage; see docs/004-deployment.md.)
+#   * No cron and no background workers on free. Anything scheduled has to be
+#     triggered externally.
+
+services:
+  - type: web
+    name: pm-api
+    runtime: python
+    plan: free
+    region: oregon
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -e .
+    # Migrations run at start rather than at build: Render's build step has no
+    # access to the database. Seeding is idempotent, so re-running is safe.
+    startCommand: alembic upgrade head && python -m app.cli.manage seed && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: LOG_JSON
+        value: "true"
+      - key: LOG_LEVEL
+        value: INFO
+
+      # Generated once by Render and kept across deploys. Rotating it
+      # invalidates every access token in circulation.
+      - key: SECRET_KEY
+        generateValue: true
+
+      # Neon. Use the POOLED endpoint (the "-pooler" host) here; Alembic
+      # rewrites it to the direct endpoint for migrations automatically.
+      - key: DATABASE_URL
+        sync: false
+      # Optional. Only needed if the app connects as a reduced role that lacks
+      # DDL rights - see docs/004-deployment.md.
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+
+      - key: ENABLE_RLS
+        value: "true"
+
+      # First-party cookie behind the Vercel rewrite. If you ever point the SPA
+      # straight at this service, COOKIE_SAMESITE must become "none" - and then
+      # Safari and Brave will drop it. Keep the proxy.
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+
+      # Only needed if something calls this service cross-origin. With the
+      # Vercel rewrite in place, requests arrive same-origin and CORS is unused.
+      - key: CORS_ORIGINS
+        sync: false
+      - key: FRONTEND_BASE_URL
+        sync: false
+
+      # console is refused in production, so set this to resend or brevo and
+      # supply the matching key.
+      - key: EMAIL_BACKEND
+        value: brevo
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: Project Manager
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+
+      # OWASP minimum. The library default of 64 MiB per hash would exhaust a
+      # 512 MB instance under concurrent logins.
+      - key: ARGON2_MEMORY_KIB
+        value: "19456"
+      - key: ARGON2_TIME_COST
+        value: "2"
+      - key: ARGON2_PARALLELISM
+        value: "1"
