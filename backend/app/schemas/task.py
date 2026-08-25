@@ -17,7 +17,7 @@ MAX_STORY_POINTS = Decimal("999")
 
 def _validate_color(v: str | None) -> str | None:
     if v is not None and not HEX_COLOR_RE.match(v):
-        raise ValueError("Colour must be a 6-digit hex value such as #7c3aed.")
+        raise ValueError("Colour must be a 6-digit hex value such as #825e34.")
     return v
 
 

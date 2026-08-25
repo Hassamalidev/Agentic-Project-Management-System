@@ -37,6 +37,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.palette import CINNAMON, CLAY, DEFAULT_PROJECT_COLOR, OLIVE, SAND, STONE
 
 if TYPE_CHECKING:
     from app.models.task import Task
@@ -107,7 +108,9 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    color: Mapped[str] = mapped_column(String(7), nullable=False, server_default=text("'#2563eb'"))
+    color: Mapped[str] = mapped_column(
+        String(7), nullable=False, server_default=text(f"'{DEFAULT_PROJECT_COLOR}'")
+    )
 
     # Monotonic per-project counter behind task keys. Incremented with
     # UPDATE ... RETURNING so concurrent task creation cannot collide.
@@ -171,7 +174,7 @@ class WorkflowState(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     category: Mapped[StateCategory] = mapped_column(state_category_enum, nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
-    color: Mapped[str] = mapped_column(String(7), nullable=False, server_default=text("'#94a3b8'"))
+    color: Mapped[str] = mapped_column(String(7), nullable=False, server_default=text(f"'{SAND}'"))
     # Soft work-in-progress limit. Exceeding it warns rather than blocks: a hard
     # block tends to get worked around by mislabelling columns, which destroys
     # the flow data the limit existed to protect.
@@ -184,10 +187,12 @@ class WorkflowState(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
 
 # Seeded onto every new project. Teams reorder, rename or add columns from here.
+# Sand -> stone -> clay -> cinnamon -> olive: one warm progression, so the row
+# of column dots reads as a pipeline rather than as five unrelated tags.
 DEFAULT_WORKFLOW_STATES: tuple[tuple[str, str, StateCategory, str], ...] = (
-    ("backlog", "Backlog", StateCategory.TODO, "#94a3b8"),
-    ("todo", "To Do", StateCategory.TODO, "#64748b"),
-    ("in_progress", "In Progress", StateCategory.IN_PROGRESS, "#2563eb"),
-    ("in_review", "In Review", StateCategory.IN_PROGRESS, "#a855f7"),
-    ("done", "Done", StateCategory.DONE, "#16a34a"),
+    ("backlog", "Backlog", StateCategory.TODO, SAND),
+    ("todo", "To Do", StateCategory.TODO, STONE),
+    ("in_progress", "In Progress", StateCategory.IN_PROGRESS, CLAY),
+    ("in_review", "In Review", StateCategory.IN_PROGRESS, CINNAMON),
+    ("done", "Done", StateCategory.DONE, OLIVE),
 )

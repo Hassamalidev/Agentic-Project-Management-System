@@ -83,7 +83,35 @@ weights actually used are imported (~160 KB total, cached).
    to keep meaning. If two amber things are on screen, one is probably wrong.
 
 Colour is reserved for the two facts that change a decision on a board:
-**priority** and **blockage**. Everything else is ink and paper.
+**urgency** and **blockage**. Everything else is ink and paper.
+
+### The colour budget, and how it was blown
+
+The first pass broke its own rule. Every task type got a hue (green story, red
+bug, purple chore), the seed data used Tailwind colours that were not in the
+palette at all (`#2563eb` projects, `#7c3aed` epics, a red/purple/orange label
+trio), and each column carried both a coloured dot *and* a coloured category
+chip. One board showed seven competing hues, and the `blocked` badge — the one
+mark that should stop you — was quieter than a `tech-debt` label.
+
+What changed:
+
+| | Before | Now |
+|---|---|---|
+| Task type | Five hues | Monochrome. The silhouettes already differ |
+| Priority | Amber for high, red for urgent | Only urgent is coloured |
+| Labels | Saturated fill | Neutral chip with a 6px colour dot |
+| Column | Dot **and** category chip | Dot only; the chip repeated the column name |
+| Seeded colours | Tailwind blue / purple / green | `app/palette.py`, nine warm swatches |
+
+**Every colour the system assigns now comes from `backend/app/palette.py`.** If
+you are about to write a hex literal in a model default, a seeder or a
+component, that is the sign it belongs there instead.
+
+One subtlety that cost a debugging cycle: changing `server_default` on a
+SQLAlchemy model does **not** change the database. Postgres keeps the `DEFAULT`
+the column was created with, so new rows kept coming out blue until the
+migration issued `ALTER COLUMN ... SET DEFAULT` explicitly.
 
 ---
 
@@ -123,8 +151,11 @@ information.
 
 - Reach for a token, never a literal. If a value is missing, add it to
   `tokens.css` in both themes rather than hard-coding a hex in a component.
-- New status colours belong in the warm family. A stock `#22c55e` green will
-  look imported from another product.
+- New status colours belong in the warm family, and should come from
+  `app/palette.py` rather than being invented. A stock `#22c55e` green will look
+  imported from another product.
+- Before adding a colour to a card, ask what decision it changes. If the answer
+  is "none", it is decoration competing with the marks that do.
 - Before adding a shadow, ask whether the element genuinely floats above the
   page. It usually does not.
 - Check contrast for any new colour carrying text. The amber rule generalises:

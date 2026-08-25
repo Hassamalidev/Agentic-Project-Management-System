@@ -17,7 +17,7 @@ HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 def _validate_color(v: str | None) -> str | None:
     if v is not None and not HEX_COLOR_RE.match(v):
-        raise ValueError("Colour must be a 6-digit hex value such as #2563eb.")
+        raise ValueError("Colour must be a 6-digit hex value such as #8d5a2b.")
     return v
 
 

@@ -27,6 +27,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.palette import DEFAULT_LABEL_COLOR
 
 if TYPE_CHECKING:
     from app.models.project import Project, WorkflowState
@@ -253,7 +254,9 @@ class Label(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
     )
     name: Mapped[str] = mapped_column(String(40), nullable=False)
-    color: Mapped[str] = mapped_column(String(7), nullable=False, server_default=text("'#64748b'"))
+    color: Mapped[str] = mapped_column(
+        String(7), nullable=False, server_default=text(f"'{DEFAULT_LABEL_COLOR}'")
+    )
 
 
 class TaskLabel(Base):

@@ -280,12 +280,29 @@
   gap: 0.22rem;
   flex-wrap: wrap;
 }
+/* A neutral chip carrying a small colour dot, rather than a saturated fill.
+   Three filled labels on one card were the loudest thing on the board and drowned
+   out the blocked badge, which actually matters. The dot keeps labels
+   distinguishable at a glance without competing. */
 .task-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
   font-size: var(--text-2xs);
-  padding: 0.04rem 0.34rem;
+  padding: 0.04rem 0.36rem 0.04rem 0.3rem;
   border-radius: 3px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.01em;
+  background: var(--paper-tint);
+  color: var(--ink-muted);
+}
+.task-label::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--label-color, var(--ink-faint));
+  flex-shrink: 0;
 }
 .points {
   font-family: var(--font-mono);
@@ -314,37 +331,25 @@
   gap: 0.4rem;
 }
 
-/* Type marks are icons, not glyph substitutes; colour distinguishes them at
-   card size where the shape alone is too small to read. */
+/* Type marks are monochrome. Giving each of five types its own hue meant a
+   board of mixed work looked like confetti, and the shapes — square, star,
+   bug, gear, triangle — already tell them apart. Colour on a card is reserved
+   for the two things that change what you do next: urgency and blockage. */
 .task-type {
   display: inline-flex;
   flex-shrink: 0;
-}
-.type-task {
   color: var(--ink-faint);
-}
-.type-bug {
-  color: var(--danger);
-}
-.type-story {
-  color: var(--ok);
-}
-.type-chore {
-  color: var(--chai-clove);
-}
-.type-spike {
-  color: var(--chai-amber);
 }
 
 .prio {
   display: inline-flex;
 }
+/* Urgent is the one priority worth a colour. High still gets a mark, because
+   the arrow carries the meaning; it just does not shout. */
 .prio-urgent {
   color: var(--danger);
 }
-.prio-high {
-  color: var(--chai-amber);
-}
+.prio-high,
 .prio-medium,
 .prio-low,
 .prio-lowest {

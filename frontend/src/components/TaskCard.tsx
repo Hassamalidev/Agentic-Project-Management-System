@@ -83,7 +83,7 @@ export function TaskCard({
             <span
               key={l.id}
               className="task-label"
-              style={{ background: `${l.color}1f`, color: l.color }}
+              style={{ "--label-color": l.color } as React.CSSProperties}
             >
               {l.name}
             </span>

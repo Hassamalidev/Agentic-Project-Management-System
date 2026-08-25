@@ -26,6 +26,7 @@ from app.models.project import ProjectStatus, StateCategory
 from app.models.rbac import Role, UserRole
 from app.models.task import DependencyType, Label, Task, TaskLabel, TaskPriority, TaskType
 from app.models.user import User, UserStatus
+from app.palette import BRICK, CINNAMON, CLAY, CLOVE
 from app.services import projects as project_service
 from app.services import tasks as task_service
 
@@ -124,9 +125,9 @@ SUBTASKS: tuple[tuple[int, str], ...] = (
 )
 
 LABELS: tuple[tuple[str, str], ...] = (
-    ("security", "#dc2626"),
-    ("compliance", "#7c3aed"),
-    ("tech-debt", "#ea580c"),
+    ("security", BRICK),
+    ("compliance", CLOVE),
+    ("tech-debt", CLAY),
 )
 
 
@@ -214,8 +215,8 @@ async def seed_demo(session) -> dict[str, str]:
     epics = []
     for index, (name, description, color) in enumerate(
         (
-            ("Card payments", "Authorise, capture and secure card transactions.", "#2563eb"),
-            ("Refunds", "Full and partial refunds with a reconcilable audit trail.", "#16a34a"),
+            ("Card payments", "Authorise, capture and secure card transactions.", CINNAMON),
+            ("Refunds", "Full and partial refunds with a reconcilable audit trail.", CLAY),
         )
     ):
         epic = Epic(

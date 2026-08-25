@@ -211,7 +211,7 @@ function Column({
       ref={setNodeRef}
       className={`board-column${isOver ? " is-over" : ""}${overLimit ? " over-wip" : ""}`}
     >
-      <header className="column-head">
+      <header className="column-head" title={`${name} — counts as ${category.replace(/_/g, " ")}`}>
         <span className="column-dot" style={{ background: color }} aria-hidden />
         <h3>{name}</h3>
         <span className="column-count">
@@ -220,7 +220,10 @@ function Column({
         </span>
       </header>
       <div className="column-meta muted">
-        <span className={`badge cat-${category}`}>{category.replace(/_/g, " ")}</span>
+        {/* The category chip said "in progress" underneath a column already
+            headed "In Progress". The dot colour carries it now, and the title
+            spells it out for anyone who renamed the column to something less
+            obvious. */}
         {points && <span>{trimPoints(points)} pts</span>}
         {overLimit && (
           <span className="badge badge-warn" title="Work-in-progress limit exceeded">

@@ -2,6 +2,10 @@ services:
   db:
     image: postgres:16-alpine
     container_name: pm_db
+    # Comes back with the Docker daemon. Without this, restarting Docker
+    # Desktop leaves the API up and the database gone, which surfaces as a
+    # confusing wall of connection timeouts.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: pm
       POSTGRES_PASSWORD: pm

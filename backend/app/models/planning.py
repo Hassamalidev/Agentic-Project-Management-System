@@ -34,6 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.palette import DEFAULT_EPIC_COLOR
 
 
 class EpicStatus(enum.StrEnum):
@@ -82,7 +83,9 @@ class Epic(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status: Mapped[EpicStatus] = mapped_column(
         epic_status_enum, nullable=False, server_default=text("'open'")
     )
-    color: Mapped[str] = mapped_column(String(7), nullable=False, server_default=text("'#7c3aed'"))
+    color: Mapped[str] = mapped_column(
+        String(7), nullable=False, server_default=text(f"'{DEFAULT_EPIC_COLOR}'")
+    )
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     owner_user_id: Mapped[UUID | None] = mapped_column(
