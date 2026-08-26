@@ -41,15 +41,32 @@ services:
       - key: SECRET_KEY
         generateValue: true
 
+      # ---- The only three values you fill in the dashboard ----------------
+      #
       # Neon. Use the POOLED endpoint (the "-pooler" host) here; Alembic
-      # rewrites it to the direct endpoint for migrations automatically.
+      # rewrites it to the direct endpoint for migrations automatically. Insert
+      # the driver too: postgresql+psycopg://...
       - key: DATABASE_URL
         sync: false
-      # Optional. Only needed if the app connects as a reduced role that lacks
-      # DDL rights - see docs/004-deployment.md.
-      - key: MIGRATION_DATABASE_URL
+
+      # Your Vercel URL, e.g. https://pm.vercel.app. Comma-separated for more
+      # than one. This is also where email links point: FRONTEND_BASE_URL
+      # follows the first entry unless it is set explicitly, so the two cannot
+      # drift apart.
+      - key: CORS_ORIGINS
         sync: false
 
+      # Optional, and the reason it exists is preview deployments: Vercel gives
+      # every branch its own hostname, which a literal list cannot enumerate:
+      #     ^https://pm-[a-z0-9-]+\.vercel\.app$
+      # It is full-matched against the whole Origin header, so a suffix like
+      # https://pm-x.vercel.app.evil.example is refused. Keep it narrow though:
+      # `.*\.vercel\.app` would admit every project on Vercel, not just yours.
+      # Leave blank if you do not deploy previews.
+      - key: CORS_REGEX
+        sync: false
+
+      # ---- Everything below is decided here, not in the dashboard ----------
       - key: ENABLE_RLS
         value: "true"
 
@@ -61,25 +78,17 @@ services:
       - key: COOKIE_SAMESITE
         value: lax
 
-      # Only needed if something calls this service cross-origin. With the
-      # Vercel rewrite in place, requests arrive same-origin and CORS is unused.
-      - key: CORS_ORIGINS
-        sync: false
-      - key: FRONTEND_BASE_URL
-        sync: false
-
-      # console is refused in production, so set this to resend or brevo and
-      # supply the matching key.
-      - key: EMAIL_BACKEND
-        value: brevo
-      - key: EMAIL_FROM
-        sync: false
+      # No mail provider by default, which is what makes a three-variable deploy
+      # possible. The app boots, logs `email_delivery_disabled`, and the flows
+      # that need delivery decline honestly instead of claiming a message is on
+      # its way: password reset says so, and an invitation returns its
+      # activation link to the administrator who created it.
+      #
+      # To turn delivery on, add EMAIL_BACKEND (resend | brevo), the matching
+      # API key, and EMAIL_FROM as a verified sender. A backend named without
+      # its key refuses to boot rather than dropping mail quietly.
       - key: EMAIL_FROM_NAME
         value: Project Manager
-      - key: BREVO_API_KEY
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
 
       # OWASP minimum. The library default of 64 MiB per hash would exhaust a
       # 512 MB instance under concurrent logins.

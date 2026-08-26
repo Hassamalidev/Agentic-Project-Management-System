@@ -28,6 +28,22 @@ class UserRead(BaseModel):
     roles: list[RoleSummary] = Field(default_factory=list)
 
 
+class UserInviteResponse(UserRead):
+    """The invited user, plus the activation link when it could not be emailed.
+
+    Populated only where this deployment has no mail provider. The caller is the
+    administrator who just created the account and holds ``user:create`` over the
+    organization, so handing them the link grants nothing they could not already
+    do; without it an invitation on a mail-less deployment is undeliverable and
+    the account can never be activated.
+
+    Absent, not null, whenever email is working, so a client cannot use its
+    presence to probe the server's configuration.
+    """
+
+    invite_url: str | None = None
+
+
 class UserInviteRequest(BaseModel):
     """Admin-initiated account creation. No password is ever set by the inviter."""
 

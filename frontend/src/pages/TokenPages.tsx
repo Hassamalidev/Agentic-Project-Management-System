@@ -123,7 +123,7 @@ export function ForgotPasswordPage() {
                 The link the message would have carried:
                 {/* The URL itself is the link text: a debugging aid you often want
                     to copy into another browser, not just click here. */}
-                <a className="dev-link" href={devLink}>
+                <a className="manual-link" href={devLink}>
                   {devLink}
                 </a>
               </Notice>

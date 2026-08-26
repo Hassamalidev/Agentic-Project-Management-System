@@ -23,6 +23,7 @@ from app.api.deps import (
     require,
     require_verified_email,
 )
+from app.core.config import settings
 from app.core.errors import Conflict, NotFound, PermissionDenied, ValidationError
 from app.models.rbac import Role, UserRole
 from app.models.token import VerificationPurpose
@@ -32,6 +33,7 @@ from app.schemas.common import ErrorResponse, MessageResponse, Page
 from app.schemas.user import (
     ProfileUpdateRequest,
     UserInviteRequest,
+    UserInviteResponse,
     UserRead,
     UserRolesUpdateRequest,
     UserStatusUpdateRequest,
@@ -182,7 +184,8 @@ async def read_user(
 # ---------------------------------------------------------------------------
 @router.post(
     "/invite",
-    response_model=UserRead,
+    response_model=UserInviteResponse,
+    response_model_exclude_none=True,
     status_code=status.HTTP_201_CREATED,
     summary="Invite a user into the organization",
     responses={409: {"model": ErrorResponse, "description": "Email already registered"}},
@@ -194,7 +197,7 @@ async def invite_user(
         Authorized, require(Resource.USER, Action.CREATE, min_scope=Scope.ORGANIZATION)
     ],
     _verified: Annotated[object, Depends(require_verified_email)],
-) -> User:
+) -> UserInviteResponse:
     email = auth_service.normalize_email(payload.email)
     org_id = auth.organization_id
     if org_id is None:
@@ -268,7 +271,15 @@ async def invite_user(
         ),
     )
     log.info("user_invited", email=user.email, roles=[r.slug for r in roles])
-    return user
+
+    # Where nothing can be delivered, hand the link back to the administrator who
+    # asked for the invitation so they can pass it on themselves. Otherwise a
+    # deployment without a mail provider can create accounts but never activate
+    # one, which makes the whole invitation flow a dead end.
+    return UserInviteResponse(
+        **UserRead.model_validate(user).model_dump(),
+        invite_url=None if settings.email_configured else email_service.invite_link(token),
+    )
 
 
 @router.patch("/{user_id}", response_model=UserRead, summary="Update a user's profile fields")

@@ -59,9 +59,27 @@ class Settings(BaseSettings):
     # types, which would otherwise reject the comma-separated form before the
     # validator below ever runs. Both "a,b" and '["a","b"]' are accepted.
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    # A pattern for origins that cannot be listed literally. Its reason for
+    # existing is preview deployments: Vercel gives every branch its own
+    # hostname, so the list form cannot enumerate them, e.g.
+    #     ^https://pm-[a-z0-9-]+\.vercel\.app$
+    #
+    # Starlette applies it with `re.fullmatch`, so the whole Origin header has to
+    # match and a suffix attack like https://pm-x.vercel.app.evil.example is
+    # refused with or without the anchors. Write them anyway: they cost nothing
+    # and they keep the intent obvious if the pattern is ever reused somewhere
+    # that searches rather than full-matches.
+    #
+    # The real risk is a pattern that is simply too broad. `.*\.vercel\.app`
+    # admits every project on Vercel, not just yours. Bound the project name.
+    cors_regex: str | None = None
 
     # ---- Frontend ----
-    frontend_base_url: str = "http://localhost:5173"
+    # Only used to build the links inside verification, reset and invite emails.
+    # Left unset it follows the first CORS origin, which is the same host in
+    # every deployment this app has: the SPA calls the API from the origin the
+    # API is told to trust. One fewer value to keep in step.
+    frontend_base_url: str | None = None
 
     # ---- Email ----
     email_backend: Literal["console", "resend", "brevo"] = "console"
@@ -84,6 +102,8 @@ class Settings(BaseSettings):
 
     @field_validator(
         "cookie_domain",
+        "cors_regex",
+        "frontend_base_url",
         "resend_api_key",
         "brevo_api_key",
         "migration_database_url",
@@ -103,6 +123,28 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def frontend_url(self) -> str:
+        """Where the SPA lives. Explicit value first, else the first CORS origin."""
+        if self.frontend_base_url:
+            return self.frontend_base_url.rstrip("/")
+        if self.cors_origins:
+            return self.cors_origins[0].rstrip("/")
+        return "http://localhost:5173"
+
+    @property
+    def email_configured(self) -> bool:
+        """Whether this deployment can actually deliver a message.
+
+        Console counts in development, where the link is printed and reachable.
+        It does not count in production, where nothing would reach anyone.
+        """
+        if self.email_backend == "resend":
+            return bool(self.resend_api_key)
+        if self.email_backend == "brevo":
+            return bool(self.brevo_api_key)
+        return not self.is_production
 
     @property
     def alembic_url(self) -> str:

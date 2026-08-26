@@ -320,16 +320,3 @@
     display: none;
   }
 }
-
-/* The development-only reset link. Block, so it cannot run into the sentence
-   above it, and monospaced, so it reads as the debugging artefact it is rather
-   than as a call to action competing with the form. */
-.dev-link {
-  display: block;
-  margin-top: 0.5rem;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  line-height: 1.5;
-  color: var(--ink);
-  word-break: break-all;
-}

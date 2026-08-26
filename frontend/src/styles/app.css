@@ -172,6 +172,20 @@ code {
 .dash {
   color: var(--ink-faint);
 }
+/* A URL the reader has to copy or click themselves, because the server could
+   not deliver it: a reset link in development, an invitation on a deployment
+   with no mail provider. Block, so it cannot run into the sentence above it,
+   and monospaced, so it reads as a thing to be copied rather than as a call to
+   action competing with the page. */
+.manual-link {
+  display: block;
+  margin-top: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: break-all;
+}
 .nowrap {
   white-space: nowrap;
 }

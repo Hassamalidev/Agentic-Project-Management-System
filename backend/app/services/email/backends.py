@@ -30,6 +30,29 @@ class ConsoleEmailSender:
         return True
 
 
+class NullEmailSender:
+    """Production with no provider configured: nothing is sent, and it says so.
+
+    This exists so the application can be deployed with a database URL and
+    nothing else. The alternative was refusing to boot, which turned "I have not
+    set up a mail provider yet" into "the site is down".
+
+    What it must never become is a quiet drain. Every dropped message is logged
+    at WARNING with its recipient and subject, and the endpoints that depend on
+    delivery check :attr:`Settings.email_configured` and tell the caller the
+    truth rather than claiming an email is on its way.
+    """
+
+    async def send(self, message: EmailMessage) -> bool:
+        log.warning(
+            "email_dropped_no_provider_configured",
+            to=message.to,
+            subject=message.subject,
+            hint="Set EMAIL_BACKEND with RESEND_API_KEY or BREVO_API_KEY to deliver this.",
+        )
+        return False
+
+
 class ResendEmailSender:
     """https://resend.com - free tier: 3,000/month, 100/day, verified domain."""
 

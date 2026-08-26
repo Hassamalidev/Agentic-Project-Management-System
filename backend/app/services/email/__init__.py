@@ -8,12 +8,24 @@ from urllib.parse import quote
 import structlog
 
 from app.core.config import settings
-from app.services.email.backends import BrevoEmailSender, ConsoleEmailSender, ResendEmailSender
+from app.services.email.backends import (
+    BrevoEmailSender,
+    ConsoleEmailSender,
+    NullEmailSender,
+    ResendEmailSender,
+)
 from app.services.email.base import EmailMessage, EmailSender
 
 log = structlog.get_logger(__name__)
 
-__all__ = ["EmailMessage", "EmailSender", "get_email_sender", "reset_link", "send_email"]
+__all__ = [
+    "EmailMessage",
+    "EmailSender",
+    "get_email_sender",
+    "invite_link",
+    "reset_link",
+    "send_email",
+]
 
 
 @lru_cache
@@ -28,8 +40,12 @@ def get_email_sender() -> EmailSender:
             raise RuntimeError("EMAIL_BACKEND=brevo requires BREVO_API_KEY to be set.")
         return BrevoEmailSender(settings.brevo_api_key)
     if settings.is_production:
-        # Failing loudly beats silently dropping every password reset in prod.
-        raise RuntimeError("EMAIL_BACKEND=console is not permitted in production.")
+        # Console mode in production would print reset links into the server log
+        # and tell the user to check an inbox nothing was sent to. Rather than
+        # refuse to boot over it, degrade to a sender that drops the message
+        # loudly; the endpoints that need delivery check `email_configured` and
+        # say so plainly instead of pretending.
+        return NullEmailSender()
     return ConsoleEmailSender()
 
 
@@ -42,7 +58,12 @@ async def send_email(message: EmailMessage) -> bool:
 # (no Jinja) while there are only three messages.
 # ---------------------------------------------------------------------------
 def _link(path: str, token: str) -> str:
-    return f"{settings.frontend_base_url.rstrip('/')}{path}?token={quote(token)}"
+    return f"{settings.frontend_url}{path}?token={quote(token)}"
+
+
+def invite_link(token: str) -> str:
+    """The invitation URL on its own. See :func:`reset_link` for why it exists."""
+    return _link("/accept-invite", token)
 
 
 def reset_link(token: str) -> str:

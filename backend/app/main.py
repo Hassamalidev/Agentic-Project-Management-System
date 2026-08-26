@@ -15,6 +15,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
 from app.core.rls_check import verify_rls_or_fail
+from app.services import email as email_service
 
 configure_logging()
 log = get_logger(__name__)
@@ -42,6 +43,34 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         rls_enabled=settings.enable_rls,
         email_backend=settings.email_backend,
     )
+    # Build the email sender now rather than on the first password reset.
+    #
+    # `get_email_sender` raises when a provider is named but its API key is
+    # missing. Until this line it was only called from inside a BackgroundTask,
+    # so that mistake produced the worst possible failure: the app booted, health
+    # went green, `/auth/forgot-password` answered 202 "check your inbox", and
+    # the error landed in the logs after the response had already gone.
+    #
+    # It is pure configuration, so it is checked before the database: a typo in
+    # an environment variable should fail in milliseconds, not after a cold Neon
+    # compute has finished waking up.
+    email_service.get_email_sender()
+
+    if not settings.email_configured:
+        # Not fatal. Deploying with a database URL and nothing else is a
+        # supported way to run this, and refusing to boot would turn "no mail
+        # provider yet" into "the site is down". It is worth being loud about,
+        # because the flows that need delivery will now decline rather than work.
+        log.warning(
+            "email_delivery_disabled",
+            backend=settings.email_backend,
+            consequence=(
+                "Password reset, email verification and invitation messages "
+                "cannot be delivered. The endpoints will say so. Set "
+                "EMAIL_BACKEND with a matching API key to enable them."
+            ),
+        )
+
     # Confirms the database half of tenant isolation is actually in force.
     # Aborts startup in production if it is not - see app.core.rls_check.
     await verify_rls_or_fail(engine)
@@ -69,6 +98,10 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        # For origins that cannot be listed, chiefly per-branch preview
+        # deployments. Starlette treats the list and the pattern as alternatives,
+        # so an origin matching either is allowed.
+        allow_origin_regex=settings.cors_regex,
         allow_credentials=True,  # required for the refresh cookie
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],

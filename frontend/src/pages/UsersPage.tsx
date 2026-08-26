@@ -81,6 +81,9 @@ export default function UsersPage() {
             toast.success(message);
             void invalidate();
           }}
+          // A link the server could not email has to be copied by hand, so the
+          // form stays open holding it. A toast would take it away mid-copy.
+          onManualInvite={invalidate}
           onError={(message) => toast.error(message)}
         />
       )}
@@ -209,25 +212,36 @@ export default function UsersPage() {
 function InviteForm({
   roles,
   onDone,
+  onManualInvite,
   onError,
 }: {
   roles: Role[];
   onDone: (message: string) => void;
+  onManualInvite: () => void;
   onError: (message: string) => void;
 }) {
   const [form, setForm] = useState({ email: "", full_name: "", job_title: "", role: "developer" });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  // Present only where the server has no mail provider: the account exists and
+  // needs activating, but nothing was sent, so the link is handed back here.
+  const [manual, setManual] = useState<{ email: string; url: string } | null>(null);
 
   const invite = useMutation({
     mutationFn: () =>
-      api.post<AppUser>("/users/invite", {
+      api.post<AppUser & { invite_url?: string }>("/users/invite", {
         email: form.email,
         full_name: form.full_name,
         job_title: form.job_title || undefined,
         role_slugs: [form.role],
       }),
-    onSuccess: (created) =>
-      onDone(`Invitation sent to ${created.email}. They set their own password.`),
+    onSuccess: (created) => {
+      if (created.invite_url) {
+        setManual({ email: created.email, url: created.invite_url });
+        onManualInvite();
+        return;
+      }
+      onDone(`Invitation sent to ${created.email}. They set their own password.`);
+    },
     onError: (err) => {
       if (err instanceof ApiError) {
         setFieldErrors(err.fieldErrors);
@@ -246,6 +260,24 @@ function InviteForm({
 
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  if (manual) {
+    return (
+      <div className="card">
+        <h2>Invitation created</h2>
+        <Notice kind="warning" title="This server cannot send email">
+          The account for {manual.email} exists but nothing was sent. Give them this link
+          yourself; it activates the account and lets them set a password.
+          <a className="manual-link" href={manual.url}>
+            {manual.url}
+          </a>
+        </Notice>
+        <Button variant="secondary" onClick={() => setManual(null)}>
+          Invite someone else
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <form className="card" onSubmit={onSubmit}>

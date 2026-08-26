@@ -205,6 +205,13 @@ async def resend_verification(
     db: UnscopedDb,
     meta: RequestMetaDep,
 ) -> MessageResponse:
+    if not settings.email_configured:
+        # Same reasoning as /forgot-password: the branch is on configuration, so
+        # it reveals nothing about the address.
+        return MessageResponse(
+            message="This server is not set up to send email, so no link can be sent."
+        )
+
     user = await auth_service.get_user_by_email(db, payload.email)
     if user and not user.is_email_verified:
         token = await auth_service.create_verification_token(
@@ -235,6 +242,20 @@ async def forgot_password(
     are registered. See :class:`ForgotPasswordResponse` for the development-only
     field and the two conditions that gate it.
     """
+    if not settings.email_configured:
+        # No provider on this deployment, so there is no inbox to check. Saying
+        # so is safe: the branch is on server configuration, not on the address,
+        # so it is identical for a real account and a made-up one and gives an
+        # enumerator nothing. No token is minted either; one that cannot be
+        # delivered is a row nobody will ever use.
+        log.warning("password_reset_unavailable_no_email_provider")
+        return ForgotPasswordResponse(
+            message=(
+                "This server is not set up to send email, so a reset link cannot "
+                "be sent. Ask an administrator to set your password."
+            )
+        )
+
     dev_url: str | None = None
     user = await auth_service.get_user_by_email(db, payload.email)
     if user and user.password_hash:
