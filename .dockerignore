@@ -1,0 +1,43 @@
+# The build context is the whole repository, so this file is what keeps that
+# from meaning "upload frontend/node_modules to the Docker daemon". Measured
+# before and after: roughly 300 MB against a few hundred KB.
+#
+# It is also the last line of defence on secrets. A .env copied into a layer
+# stays in the image even if a later layer deletes it.
+
+# ---- Never, under any circumstances ----
+# The `**/` prefix is the whole point. Patterns here are matched against paths
+# relative to the context root, so a bare `.env` matches ONLY a root-level file
+# and sails straight past backend/.env. Caught by building the image and finding
+# a real SECRET_KEY and database password sitting in /app/.env.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+
+# ---- The SPA. Vercel builds and serves it; the API image has no use for it ----
+frontend/
+
+# ---- History and tooling ----
+.git/
+.github/
+.gitignore
+.claude/
+docs/
+*.md
+!README.md
+
+# ---- Python build and cache artefacts ----
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/.pytest_cache/
+**/.ruff_cache/
+**/*.egg-info/
+
+# ---- Not needed at runtime ----
+backend/tests/
+docker/
+docker-compose.yml
+shots/
