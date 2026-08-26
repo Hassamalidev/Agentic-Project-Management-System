@@ -7,7 +7,7 @@
     {
       "comment": "Proxy the API through this origin so the refresh cookie stays first-party. Replace the destination host with your Render service URL.",
       "source": "/api/:path*",
-      "destination": "https://REPLACE-ME.onrender.com/api/:path*"
+      "destination": "https://agentic-project-management-system.onrender.com/api/:path*"
     },
     {
       "comment": "SPA fallback: every other path is client-side routed.",
