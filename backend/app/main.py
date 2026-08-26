@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import sys
+import traceback
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.api.v1 import api_router, health_router
 from app.core.config import settings
@@ -33,6 +37,46 @@ route level, resolved from the database on each request. `GET /api/v1/auth/me`
 returns the caller's effective permission map so a client can hide controls it
 knows will be refused - the server still checks.
 """
+
+
+async def _wait_for_database(attempts: int = 5) -> None:
+    """Hold startup until the database answers, rather than failing on attempt one.
+
+    Neon's compute auto-suspends when idle, and the pooled endpoint the
+    application connects through is not necessarily warm just because Alembic
+    has finished: migrations run against the direct endpoint. A ten second
+    connect timeout is right for a request, where a caller is waiting, and wrong
+    for boot, where nobody is.
+
+    Roughly thirty seconds of backoff in total. If it still cannot connect, the
+    reason is raised as-is: an unreachable database and a wrong password should
+    not be made to look the same.
+    """
+    delay = 2.0
+    for attempt in range(1, attempts + 1):
+        try:
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+            if attempt > 1:
+                log.info("database_ready", attempt=attempt)
+            return
+        except Exception as exc:
+            if attempt == attempts:
+                log.error(
+                    "database_unreachable",
+                    attempts=attempts,
+                    error=f"{type(exc).__name__}: {exc}"[:400],
+                )
+                raise
+            log.warning(
+                "database_not_ready",
+                attempt=attempt,
+                of=attempts,
+                retrying_in_seconds=delay,
+                error=f"{type(exc).__name__}: {exc}"[:200],
+            )
+            await asyncio.sleep(delay)
+            delay *= 2
 
 
 @asynccontextmanager
@@ -73,7 +117,27 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # Confirms the database half of tenant isolation is actually in force.
     # Aborts startup in production if it is not - see app.core.rls_check.
-    await verify_rls_or_fail(engine)
+    #
+    # Anything that raises inside this block aborts startup, and uvicorn exits
+    # with status 3. That code on its own says only "startup failed", and a
+    # deploy log that ends on it is unactionable: the reason is what matters and
+    # it can be lost, because uvicorn reports it through the logging stack that
+    # this application has just reconfigured. So the reason is also written
+    # straight to stderr, unformatted, where no logging configuration can
+    # swallow it.
+    try:
+        await _wait_for_database()
+        await verify_rls_or_fail(engine)
+    except Exception as exc:
+        print(
+            f"{chr(10)}Startup failed: {type(exc).__name__}: {exc}{chr(10)}",
+            file=sys.stderr,
+            flush=True,
+        )
+        traceback.print_exc(file=sys.stderr)
+        sys.stderr.flush()
+        raise
+
     yield
     # Render sends SIGTERM on both deploy and idle spin-down, so this runs often.
     await engine.dispose()
