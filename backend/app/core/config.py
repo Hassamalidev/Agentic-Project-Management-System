@@ -81,6 +81,17 @@ class Settings(BaseSettings):
     # API is told to trust. One fewer value to keep in step.
     frontend_base_url: str | None = None
 
+    # ---- Demo ----
+    # Publishing the seeded demo logins is a decision, never a side effect.
+    #
+    # Outside production the endpoint answers freely: a development machine's
+    # demo data is not reachable by anyone else. In production it takes this
+    # explicit opt-in, because saying yes puts six accounts with a published
+    # password on a public URL. That is exactly right for a portfolio deployment
+    # people are meant to click through, and exactly wrong for anything holding
+    # real data. The flag makes which one you have a thing you chose.
+    allow_demo_accounts: bool = False
+
     # ---- Email ----
     email_backend: Literal["console", "resend", "brevo"] = "console"
     email_from: str = "no-reply@example.com"
@@ -132,6 +143,11 @@ class Settings(BaseSettings):
         if self.cors_origins:
             return self.cors_origins[0].rstrip("/")
         return "http://localhost:5173"
+
+    @property
+    def demo_accounts_visible(self) -> bool:
+        """Whether GET /auth/demo-accounts may publish the seeded logins."""
+        return not self.is_production or self.allow_demo_accounts
 
     @property
     def email_configured(self) -> bool:

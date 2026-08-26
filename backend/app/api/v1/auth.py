@@ -375,9 +375,10 @@ async def demo_accounts(db: UnscopedDb) -> DemoAccountsResponse:
 
     Two independent conditions must both hold, and either one disables it:
 
-    1. **Not production.** These are published, weak, shared credentials. A
-       production deployment must never advertise them, whatever is in its
-       database, so the environment is checked first and short-circuits.
+    1. **This deployment publishes them.** Outside production that is assumed;
+       in production it requires ALLOW_DEMO_ACCOUNTS, because these are
+       published, weak, shared credentials and a deployment holding real data
+       must never advertise them. See `Settings.demo_accounts_visible`.
     2. **The demo organization actually exists**, and each account is confirmed
        present and active. Listing a login that has been deleted would send
        someone to a form that cannot succeed.
@@ -386,7 +387,7 @@ async def demo_accounts(db: UnscopedDb) -> DemoAccountsResponse:
     exposes nothing that the seeder does not already print to the console and
     document in the README.
     """
-    if settings.is_production:
+    if not settings.demo_accounts_visible:
         return DemoAccountsResponse(enabled=False)
 
     org = await db.scalar(select(Organization).where(Organization.slug == DEMO_SLUG))

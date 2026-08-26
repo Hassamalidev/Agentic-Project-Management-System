@@ -100,6 +100,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # compute has finished waking up.
     email_service.get_email_sender()
 
+    if settings.is_production and settings.allow_demo_accounts:
+        # Deliberate, but it should never be a surprise to whoever reads these
+        # logs six months from now.
+        log.warning(
+            "demo_accounts_published",
+            detail=(
+                "ALLOW_DEMO_ACCOUNTS is on, so GET /auth/demo-accounts publishes "
+                "the seeded demo logins and their shared password to anyone. "
+                "Correct for a public showcase; wrong for real data."
+            ),
+        )
+
     if not settings.email_configured:
         # Not fatal. Deploying with a database URL and nothing else is a
         # supported way to run this, and refusing to boot would turn "no mail

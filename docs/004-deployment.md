@@ -250,6 +250,43 @@ validates the file against a closed schema: a `comment` key on a rewrite is
 rejected outright with `rewrites[0] should NOT have additional property
 comment`, and the deployment refuses to build. Explanations belong here.
 
+### 3b. A showcase deployment, with demo logins
+
+For a deployment whose purpose is to be clicked through, the sign-in page can
+offer one-click roles instead of asking a visitor to register. Two steps, both
+required; either alone does nothing.
+
+**1. Put the demo data in the database.** The start command runs `seed`, which
+creates the permissions and the six built-in roles and no users at all. The demo
+organization comes from a different command, run once from your machine against
+the deployed database:
+
+```bash
+cd backend
+DATABASE_URL="<your neon url>" .venv/Scripts/python -m app.cli.manage seed-demo
+# PowerShell: $env:DATABASE_URL="<url>"; .venv/Scripts/python -m app.cli.manage seed-demo
+```
+
+An environment variable beats the `.env` file, so this reaches Neon and not your
+local database. Pass `--reset` to rebuild it later; that deletes only the
+organization the seeder created.
+
+**2. Let the API publish the logins.** Set `ALLOW_DEMO_ACCOUNTS=true`. Without
+it, `GET /auth/demo-accounts` answers `enabled: false` in production and the
+sign-in page shows nothing, however much demo data is in the database.
+
+The flag exists so this is a decision rather than a consequence of the
+environment. It is off in `render.yaml`, it is off by default in code, and a
+deployment that turns it on says so in its startup logs
+(`demo_accounts_published`). What you are agreeing to is six accounts with a
+published password, reachable by anyone with the URL: everything any visitor
+types is visible to every other visitor, and the database should hold nothing
+you would mind losing.
+
+To turn it off again, unset the flag. The accounts remain until you delete them.
+
+---
+
 ### 4. Create the platform account
 
 Super Admin has no organization, so there is no organization context in which to
@@ -305,9 +342,11 @@ delete and rebuild it. That deletion is scoped to the one organization the
 command created; the cascade takes its projects, tasks and users with it and
 touches nothing else.
 
-**Do not run it against production.** It is a development convenience with
-published credentials. The accounts it creates are ordinary users with real
-roles, so a production database would gain six known-password logins.
+**Think before running it against a deployed database.** The accounts it creates
+are ordinary users with real roles and a published password, so any database it
+touches gains six known-password logins. That is unacceptable on a deployment
+holding anything real, and exactly the point on a showcase deployment holding
+nothing. See "A showcase deployment" below for the deliberate version.
 
 **On Windows, `--reload` is required.** uvicorn selects `SelectorEventLoop` only
 when supervising a subprocess, and psycopg's async mode refuses the Windows

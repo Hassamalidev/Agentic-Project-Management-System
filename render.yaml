@@ -90,6 +90,14 @@ services:
       - key: EMAIL_FROM_NAME
         value: Project Manager
 
+      # Publishes the seeded demo logins at GET /auth/demo-accounts so the
+      # sign-in page can offer one-click roles. Off here on purpose: turn it on
+      # only for a showcase deployment holding nothing real, and remember it
+      # means six accounts with a published password on a public URL. It does
+      # nothing unless `manage.py seed-demo` has been run against the database.
+      - key: ALLOW_DEMO_ACCOUNTS
+        value: "false"
+
       # OWASP minimum. The library default of 64 MiB per hash would exhaust a
       # 512 MB instance under concurrent logins.
       - key: ARGON2_MEMORY_KIB

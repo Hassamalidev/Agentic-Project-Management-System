@@ -159,3 +159,38 @@ class TestCorsRegex:
         it would silently stop preview origins working and look like a CORS bug.
         Blank means "no pattern"."""
         assert settings(cors_regex="").cors_regex is None
+
+
+class TestDemoAccountVisibility:
+    """Publishing the seeded logins must stay a decision.
+
+    The endpoint is unauthenticated and hands out an organization's account list
+    plus the password they all share. Outside production that is a convenience;
+    in production it is only ever correct for a showcase holding nothing real,
+    so it takes an explicit flag rather than following from the environment.
+    """
+
+    def test_open_outside_production(self) -> None:
+        assert settings(environment="development").demo_accounts_visible is True
+        assert settings(environment="staging").demo_accounts_visible is True
+
+    def test_closed_in_production_by_default(self) -> None:
+        assert settings(environment="production").demo_accounts_visible is False
+
+    def test_production_requires_the_explicit_flag(self) -> None:
+        s = settings(environment="production", allow_demo_accounts=True)
+        assert s.demo_accounts_visible is True
+
+    def test_the_flag_defaults_to_off(self) -> None:
+        """A deployment that never mentions it must not publish anything."""
+        assert settings().allow_demo_accounts is False
+
+    def test_the_blueprint_ships_it_off(self) -> None:
+        blueprint = yaml.safe_load(RENDER_YAML.read_text(encoding="utf-8"))
+        entry = next(
+            e for e in blueprint["services"][0]["envVars"] if e["key"] == "ALLOW_DEMO_ACCOUNTS"
+        )
+        assert entry["value"] == "false", (
+            "The blueprint must not publish demo logins by default. Turning this on "
+            "is a per-deployment choice, not a repository one."
+        )
