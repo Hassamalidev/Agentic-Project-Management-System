@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -151,9 +151,63 @@ class Settings(BaseSettings):
         return self.migration_database_url or self.database_url
 
 
+#: What to say about each setting a deployment can realistically be missing.
+#:
+#: Pydantic reports `secret_key / Field required` under a thirty-frame traceback
+#: through alembic, importlib and pydantic. That is accurate and useless in a
+#: deploy log: the reader has to know that `secret_key` means the SECRET_KEY
+#: environment variable, and then guess what an acceptable value looks like.
+_MISSING_HELP: dict[str, str] = {
+    "secret_key": """SECRET_KEY is required and deliberately has no default.
+
+  It signs every access token, so an application that invented one at boot
+  would sign everybody out on each restart. On a free tier that restarts
+  often, that is not a theoretical problem.
+
+  Generate one:
+      python -c "import secrets; print(secrets.token_urlsafe(64))"
+
+  Then set it and keep it. Rotating it invalidates every token in circulation.
+
+  On Render, a Blueprint deploy generates and persists this for you, via
+  `generateValue: true` in render.yaml. A Docker service does not read
+  render.yaml, so there it has to be set by hand.""",
+    "database_url": """DATABASE_URL is required.
+
+  Use the pooled Neon host and insert the driver:
+      postgresql+psycopg://user:pass@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require""",
+}
+
+
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]
+    """Load settings, turning a missing variable into an answerable message.
+
+    The failure this exists for is a real one: a deploy died on
+    ``ValidationError: 1 validation error for Settings / secret_key / Field
+    required``, printed under a stack trace through three libraries. Every frame
+    in it was about the machinery, and none of it said which environment
+    variable to go and set.
+    """
+    try:
+        return Settings()  # type: ignore[call-arg]
+    except ValidationError as exc:
+        missing = [
+            str(err["loc"][0])
+            for err in exc.errors()
+            if err["type"] == "missing" and err.get("loc")
+        ]
+        if not missing:
+            raise
+
+        parts = ["", "Configuration error: this application cannot start.", ""]
+        for name in missing:
+            parts.append(_MISSING_HELP.get(name, f"{name.upper()} is required and was not set."))
+            parts.append("")
+        parts.append("The full list is in docs/004-deployment.md.")
+        # SystemExit rather than a re-raise, so the deploy log ends with the
+        # explanation instead of with a traceback.
+        raise SystemExit(chr(10).join(parts)) from None
 
 
 settings = get_settings()
