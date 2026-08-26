@@ -7,7 +7,7 @@ fine alone; together they gave one board seven competing hues.
 Two separate jobs here, and missing either leaves the job half done:
 
 1. **Existing rows** holding those exact defaults are rewritten. Nothing else is
-   touched — a colour someone chose is theirs, and a migration that overwrote
+   touched; a colour someone chose is theirs, and a migration that overwrote
    deliberate choices to enforce a house style would be the wrong kind of tidy.
    Matching the precise old default separates "never customised" from
    "customised to something we happen not to like".
@@ -15,7 +15,7 @@ Two separate jobs here, and missing either leaves the job half done:
 2. **The column defaults themselves.** Changing ``server_default`` on the model
    does not alter the database; Postgres keeps the DEFAULT it was created with.
    Without the ALTER statements below, every *newly* created project would keep
-   coming out blue no matter what the model says — which is exactly what
+   coming out blue no matter what the model says, which is exactly what
    happened on the first attempt at this migration.
 
 Revision ID: e5f6a7b8c9d0

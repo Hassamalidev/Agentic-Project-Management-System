@@ -13,7 +13,7 @@ data cannot drift from what the application would actually produce.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import structlog
 from sqlalchemy import delete, select
@@ -117,6 +117,91 @@ TASKS: tuple[
         None,
     ),
 )
+
+# (name, status, start offset in days from today, length in days)
+# Four sprints already behind us: velocity is a trend, not a number, and one
+# sprint's worth of history would draw a single bar.
+# A contiguous fortnightly cadence back from the running sprint. Contiguous
+# matters: a gap between two sprints shows up on the weekly flow chart as a dead
+# week, which reads as a bug in the chart rather than as a quiet fortnight.
+SPRINT_PLAN: tuple[tuple[str, SprintStatus, int, int], ...] = (
+    ("Sprint 1", SprintStatus.COMPLETED, -77, 14),
+    ("Sprint 2", SprintStatus.COMPLETED, -63, 14),
+    ("Sprint 3", SprintStatus.COMPLETED, -49, 14),
+    ("Sprint 4", SprintStatus.COMPLETED, -35, 14),
+    ("Sprint 5", SprintStatus.COMPLETED, -21, 14),
+    ("Sprint 6", SprintStatus.ACTIVE, -7, 14),
+    ("Sprint 7", SprintStatus.PLANNED, 7, 14),
+)
+
+# Delivered work, generated rather than listed. Forty hand-written titles would
+# be forty lines of noise; what the charts actually need is the *shape* of the
+# history - a spread of cycle times with a believable tail, a velocity that
+# wobbles, weeks that are busier than others. So the shape is described here and
+# the titles are assembled from a small vocabulary.
+#
+# Everything is deterministic. Seeding twice must produce the same demo, or the
+# screenshots in the docs would drift every time someone re-ran the command.
+HISTORY_VERBS: tuple[str, ...] = (
+    "Harden",
+    "Instrument",
+    "Migrate",
+    "Document",
+    "Refactor",
+    "Backfill",
+    "Optimise",
+    "Retire",
+)
+HISTORY_SUBJECTS: tuple[str, ...] = (
+    "the capture endpoint",
+    "refund webhooks",
+    "settlement export",
+    "chargeback intake",
+    "the payout ledger",
+    "fraud scoring",
+    "receipt delivery",
+    "gateway failover",
+    "the idempotency cache",
+    "PCI evidence collection",
+    "the reconciliation job",
+)
+#: Points, cycle length in days, and how many days after the sprint opened the
+#: work was picked up. Cycled per sprint, offset by the sprint index, so no two
+#: sprints deliver the same pattern.
+HISTORY_SHAPE: tuple[tuple[int, float, int], ...] = (
+    (3, 1.4, 0),
+    (5, 3.2, 1),
+    (2, 0.5, 0),
+    (8, 6.8, 2),
+    (1, 0.3, 3),
+    (5, 2.1, 4),
+    (3, 11.5, 1),
+    (13, 8.0, 0),
+    (2, 1.1, 6),
+    (5, 4.5, 3),
+    (8, 2.7, 5),
+)
+HISTORY_TYPES: tuple[TaskType, ...] = (
+    TaskType.STORY,
+    TaskType.TASK,
+    TaskType.BUG,
+    TaskType.STORY,
+    TaskType.CHORE,
+    TaskType.TASK,
+    TaskType.STORY,
+)
+HISTORY_PRIORITIES: tuple[TaskPriority, ...] = (
+    TaskPriority.MEDIUM,
+    TaskPriority.HIGH,
+    TaskPriority.MEDIUM,
+    TaskPriority.LOW,
+    TaskPriority.URGENT,
+    TaskPriority.MEDIUM,
+    TaskPriority.HIGH,
+)
+#: Points committed but not delivered, per completed sprint. A velocity chart
+#: where every bar matches its commitment exactly is a chart nobody believes.
+HISTORY_SHORTFALL: tuple[int, ...] = (5, 0, 8, 3, 2)
 
 SUBTASKS: tuple[tuple[int, str], ...] = (
     (2, "Write 3DS integration tests"),
@@ -234,15 +319,13 @@ async def seed_demo(session) -> dict[str, str]:
         epics.append(epic)
     await session.flush()
 
-    # Sprint 4 completed, Sprint 5 running, Sprint 6 planned - enough history
-    # for the Phase 2b burndown to have something to draw.
+    # Four completed sprints, one running, one planned. The finished ones exist
+    # so the Insights tab has real history to draw: velocity needs several
+    # sprints to be a trend rather than a number, and cycle time, weekly flow
+    # and the completion heatmap all read a quarter back.
     today = date.today()
     sprints = []
-    for name, status, start_offset, length in (
-        ("Sprint 4", SprintStatus.COMPLETED, -28, 14),
-        ("Sprint 5", SprintStatus.ACTIVE, -7, 14),
-        ("Sprint 6", SprintStatus.PLANNED, 7, 14),
-    ):
+    for name, status, start_offset, length in SPRINT_PLAN:
         sprint = Sprint(
             organization_id=org.id,
             project_id=project.id,
@@ -255,15 +338,24 @@ async def seed_demo(session) -> dict[str, str]:
         if status != SprintStatus.PLANNED:
             sprint.started_at = utcnow() - timedelta(days=abs(start_offset))
         if status == SprintStatus.COMPLETED:
-            sprint.completed_at = utcnow() - timedelta(days=14)
+            sprint.completed_at = utcnow() + timedelta(days=start_offset + length)
         session.add(sprint)
         sprints.append(sprint)
     await session.flush()
 
-    active_sprint = sprints[1]
+    active_sprint = next(s for s in sprints if s.status == SprintStatus.ACTIVE)
 
     created: list[Task] = []
-    for title, task_type, priority, points, column, assignee_key, epic_index, due_in in TASKS:
+    for index, (
+        title,
+        task_type,
+        priority,
+        points,
+        column,
+        assignee_key,
+        epic_index,
+        due_in,
+    ) in enumerate(TASKS):
         state = states[column]
         number = await task_service.next_task_number(session, project.id)
         task = Task(
@@ -285,6 +377,10 @@ async def seed_demo(session) -> dict[str, str]:
         )
         task.state = state
         await task_service.apply_state_transition(session, task=task, new_state=state)
+        # Raised over the past fortnight rather than all in the same second.
+        # Twelve cards created at one instant put a cliff on the weekly intake
+        # chart that says more about the seeder than about the project.
+        task.created_at = utcnow() - timedelta(days=1 + (index * 5) % 15, hours=index % 7)
         session.add(task)
         await session.flush()
 
@@ -338,6 +434,16 @@ async def seed_demo(session) -> dict[str, str]:
     active_sprint.committed_task_count = count
     active_sprint.committed_points = int(points_total or 0)
 
+    await _seed_delivery_history(
+        session,
+        org=org,
+        project=project,
+        states=states,
+        sprints=sprints,
+        users=users,
+        epics=epics,
+    )
+
     done_states = [s for s in states.values() if s.category == StateCategory.DONE]
     log.info(
         "demo_seeded",
@@ -347,6 +453,104 @@ async def seed_demo(session) -> dict[str, str]:
         done_columns=len(done_states),
     )
     return {email: DEMO_PASSWORD for email, _, _, _ in PEOPLE}
+
+
+async def _seed_delivery_history(
+    session,
+    *,
+    org,
+    project,
+    states,
+    sprints,
+    users,
+    epics,
+) -> int:
+    """Fill the completed sprints with work that was actually delivered.
+
+    The board alone cannot feed the Insights tab. Velocity needs several sprints
+    that each committed something and delivered something slightly different;
+    cycle time needs a spread of durations with a believable long tail; the
+    weekly flow and the completion heatmap read a full quarter back. None of
+    that exists in a board seeded entirely at ``now``.
+
+    Timestamps are written directly rather than through
+    ``apply_state_transition``, which is the one place in this file that
+    bypasses a service. It has to: that function stamps ``utcnow()`` by design,
+    precisely so history cannot be rewritten through the API. Backdating is the
+    demo seeder's business and nobody else's.
+    """
+    done_state = next(s for s in states.values() if s.category == StateCategory.DONE)
+    completed = [s for s in sprints if s.status == SprintStatus.COMPLETED]
+    assignees = ("dev", "dev2", "project_manager")
+    now = utcnow()
+    made = 0
+
+    for sprint_index, sprint in enumerate(completed):
+        opened = datetime.combine(sprint.start_date, time(9, 0), tzinfo=UTC)
+        closes = datetime.combine(sprint.end_date, time(18, 0), tzinfo=UTC)
+        delivered_points = 0
+
+        # Two fewer items each sprint back, so the recent weeks look busier than
+        # the old ones - a project warming up rather than a flat wall.
+        count = 6 + sprint_index
+        for item in range(count):
+            shape_index = (sprint_index * 3 + item) % len(HISTORY_SHAPE)
+            points, cycle_days, pickup = HISTORY_SHAPE[shape_index]
+
+            started = opened + timedelta(days=pickup, hours=item % 5)
+            finished = min(started + timedelta(days=cycle_days), closes)
+            if finished > now:
+                continue
+
+            number = await task_service.next_task_number(session, project.id)
+            title = (
+                f"{HISTORY_VERBS[(sprint_index + item) % len(HISTORY_VERBS)]} "
+                f"{HISTORY_SUBJECTS[(sprint_index * 4 + item) % len(HISTORY_SUBJECTS)]}"
+            )
+            task = Task(
+                organization_id=org.id,
+                project_id=project.id,
+                number=number,
+                title=title,
+                type=HISTORY_TYPES[(sprint_index + item) % len(HISTORY_TYPES)],
+                priority=HISTORY_PRIORITIES[(sprint_index * 2 + item) % len(HISTORY_PRIORITIES)],
+                state_id=done_state.id,
+                epic_id=epics[item % len(epics)].id,
+                sprint_id=sprint.id,
+                reporter_id=users["project_manager"].id,
+                story_points=points,
+                position=await task_service.position_for_append(session, state_id=done_state.id),
+                # Raised a few days before the sprint opened: the intake line on
+                # the weekly flow chart has to lead the throughput line.
+                created_at=opened - timedelta(days=2 + (item * 3) % 13),
+                updated_at=finished,
+                started_at=started,
+                completed_at=finished,
+            )
+            task.state = done_state
+            session.add(task)
+            await session.flush()
+
+            await task_service.set_assignees(
+                session,
+                task=task,
+                user_ids=[users[assignees[(sprint_index + item) % len(assignees)]].id],
+                actor_id=users["project_manager"].id,
+            )
+            delivered_points += points
+            made += 1
+
+        # What the sprint set out to do. Higher than what landed, by a fixed
+        # amount per sprint: the shortfall is the work that was carried out when
+        # the sprint closed, exactly as POST /sprints/{id}/complete would leave
+        # it.
+        sprint.committed_points = delivered_points + HISTORY_SHORTFALL[
+            sprint_index % len(HISTORY_SHORTFALL)
+        ]
+        sprint.committed_task_count = count + 1
+
+    log.info("demo_history_seeded", tasks=made, sprints=len(completed))
+    return made
 
 
 def describe(project_key: str = "PAY") -> str:
@@ -375,8 +579,9 @@ def describe(project_key: str = "PAY") -> str:
         lines.append(f"  {role:<18} {email:<21} {note}")
     lines += [
         "",
-        f"  Project {project_key} has 2 epics, 3 sprints (one running), a populated",
-        "  board, a blocked task and subtasks.",
+        f"  Project {project_key} has 2 epics, 7 sprints (one running), a populated",
+        "  board, a blocked task, subtasks, and a quarter of delivered work",
+        "  behind it so the Insights tab has real history to chart.",
         "",
     ]
     return "\n".join(lines)

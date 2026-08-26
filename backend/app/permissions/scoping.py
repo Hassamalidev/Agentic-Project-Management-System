@@ -3,14 +3,14 @@
 Phase 1 resolved *whether* a caller may perform an action and at what scope.
 This module answers the second half: *which rows*. It exists as one file so the
 translation from `Scope` to `WHERE` is written once rather than re-derived in
-every handler — the place where multi-tenant systems usually spring leaks.
+every handler, the place where multi-tenant systems usually spring leaks.
 
 Two rules hold everywhere:
 
 1. Every filter is anchored to the caller's organization. Even at
    `Scope.ORGANIZATION` the predicate names `organization_id` explicitly rather
    than relying on RLS, because RLS is the backstop, not the mechanism.
-2. An unrecognised or absent scope yields `false()` — no rows. The failure mode
+2. An unrecognised or absent scope yields `false()`: no rows. The failure mode
    is always "sees nothing", never "sees everything".
 """
 

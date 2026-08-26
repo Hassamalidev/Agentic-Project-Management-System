@@ -1,0 +1,504 @@
+/* =============================================================================
+   Insights: chart palette and chrome
+   =============================================================================
+   THE PALETTE IS COMPUTED, NOT PICKED.
+
+   The board's own colours (sand → stone → clay → cinnamon → olive) read as one
+   warm pipeline, and they are right where each column carries a label beside
+   it. They are wrong inside a chart. Measured against the data-viz checks, clay
+   and olive collapse to ΔE 0.9 under protanopia, an "In Progress" slice and a
+   "Done" slice a red-green colourblind reader cannot separate at all, and the
+   worst neighbouring pair sits at ΔE 6.3 even in full colour.
+
+   So the charts do not use categorical colour at all. Nearly every breakdown
+   here is *ordered*: to do → in progress → done, lowest → urgent, week 1 → week
+   12, and an ordered scale takes a one-hue ramp whose steps differ in
+   lightness. Lightness survives every form of colour blindness, greyscale
+   printing and forced-colors mode, which hue does not.
+
+   The five steps are the brand amber (OKLCH hue 58.5°, the hue of #d47e30)
+   sampled at even lightness intervals, chroma capped near the brand's own so
+   the ramp reads spiced rather than neon. Both modes pass the ordinal checks
+   against the card surface they are drawn on:
+
+     light  #eca66e #dd8e4d #cb782c #b16620 #97571c   (light → dark)
+     dark   #724012 #8b4f17 #a65f1b #c06f25 #d88235   (dark → light)
+
+     monotone lightness · adjacent ΔL ≥ 0.065 · single hue (spread 1°)
+     · pale end 2.03:1 light / 2.08:1 dark against the card
+
+   --chart-1 is always the *least* end of a scale and --chart-5 the *most*, in
+   both modes; dark mode flips which hex is which so "more" always means "more
+   contrast against the page". Never reorder these to fit one chart.
+
+   The pale end sits below 3:1, which the checks allow only where the value is
+   readable another way. Every chart here ships a table view for exactly that
+   reason; it is a requirement, not a nicety, so do not remove one.
+   ========================================================================== */
+
+:root {
+  --chart-1: #eca66e;
+  --chart-2: #dd8e4d;
+  --chart-3: #cb782c;
+  --chart-4: #b16620;
+  --chart-5: #97571c;
+
+  /* The surface charts are drawn on. Segment gaps and marker rings are painted
+     in this, so it must track .card's background exactly. */
+  --chart-surface: var(--paper-raised);
+  /* An unfilled track / an empty heat cell: present, but not a value. */
+  --chart-track: var(--paper-tint);
+  /* Context series: the ideal line, the intake line. 3.4:1 on the card, so it
+     reads as data rather than as chrome, while still losing to the ramp. */
+  --chart-muted: var(--ink-faint);
+  /* Grid and axis rules: one step off the surface, hairline, solid. */
+  --chart-grid: var(--line-hairline);
+  --chart-axis: var(--line);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --chart-1: #724012;
+    --chart-2: #8b4f17;
+    --chart-3: #a65f1b;
+    --chart-4: #c06f25;
+    --chart-5: #d88235;
+  }
+}
+
+:root[data-theme="dark"] {
+  --chart-1: #724012;
+  --chart-2: #8b4f17;
+  --chart-3: #a65f1b;
+  --chart-4: #c06f25;
+  --chart-5: #d88235;
+}
+
+/* ---- Filter row ---------------------------------------------------------- */
+/* One row, above everything it scopes. Never a filter inside a chart card. */
+.insights-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.insights-toolbar .muted {
+  margin-left: auto;
+}
+
+/* Refetching holds the previous render rather than flashing a skeleton. */
+.insights-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  transition: opacity 0.15s ease;
+}
+.insights-body.is-stale {
+  opacity: 0.55;
+}
+
+/* ---- Stat tiles ---------------------------------------------------------- */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 0.7rem;
+}
+.kpi {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 0.8rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.kpi-label {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  letter-spacing: 0.01em;
+}
+.kpi-value {
+  /* Proportional figures deliberately: tabular-nums makes a standalone number
+     like 121 look loose at display sizes. */
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.kpi-value .kpi-unit {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-muted);
+  margin-left: 0.2rem;
+}
+.kpi-foot {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.05rem;
+}
+.kpi-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-weight: 600;
+}
+.kpi-delta.up {
+  color: var(--ok);
+}
+.kpi-delta.down {
+  color: var(--danger);
+}
+.kpi-delta.flat {
+  color: var(--ink-faint);
+}
+.kpi.is-alert {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+}
+.kpi.is-alert .kpi-value {
+  color: var(--danger);
+}
+
+/* ---- Chart cards --------------------------------------------------------- */
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 0.85rem;
+  align-items: start;
+}
+.chart-card {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 1rem 1.1rem 0.9rem;
+  min-width: 0;
+}
+.chart-card.span-2 {
+  grid-column: 1 / -1;
+}
+.chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.15rem;
+}
+.chart-head h3 {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-variation-settings: "opsz" 20;
+  margin: 0;
+}
+.chart-note {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  margin: 0 0 0.7rem;
+  max-width: 58ch;
+}
+.chart-toggle {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-muted);
+  border-radius: var(--r-pill);
+  font: inherit;
+  font-size: var(--text-2xs);
+  padding: 0.15rem 0.55rem;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+.chart-toggle:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.chart-toggle[aria-pressed="true"] {
+  background: var(--accent-quiet);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+/* The plot area owns its own stacking context so the tooltip can sit over it. */
+.chart-plot {
+  position: relative;
+}
+.chart-plot svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  color: var(--ink-faint);
+  font-size: var(--text-sm);
+  background: var(--paper-sunken);
+  border-radius: var(--r-md);
+}
+
+/* ---- Marks --------------------------------------------------------------- */
+.mark {
+  transition: opacity 0.12s ease;
+}
+.mark-hit {
+  fill: transparent;
+  stroke: none;
+  cursor: default;
+  outline: none;
+}
+/* Hovering dims the rest rather than brightening one; brightening a fill
+   changes the colour the reader is decoding. The class sits on the <svg>, so
+   this is a descendant selector: `.chart-plot.has-hover` would need the class
+   on the wrapper and would silently match nothing. */
+.has-hover .mark:not(.is-hovered) {
+  opacity: 0.45;
+}
+.mark-hit:focus-visible + .mark,
+.mark-hit:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.axis-text {
+  fill: var(--ink-muted);
+  font-size: 10.5px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.axis-text.strong {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.value-label {
+  fill: var(--ink);
+  font-size: 11px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+.value-label.inverted {
+  fill: var(--paper);
+}
+.grid-line {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+.axis-line {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+}
+.crosshair {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+/* ---- Legend -------------------------------------------------------------- */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin-top: 0.6rem;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  list-style: none;
+}
+.legend-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+.legend-key.line {
+  height: 2px;
+  border-radius: 1px;
+}
+.legend-value {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Tooltip ------------------------------------------------------------- */
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  background: var(--paper-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
+  padding: 0.45rem 0.6rem;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  min-width: 104px;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+/* Anchored near the top of a plot there is no room above, and a box that
+   overflows upward lands on the card's own heading. Flip it under the mark. */
+.chart-tip.below {
+  transform: translate(-50%, 0);
+}
+.chart-tip .tip-title {
+  color: var(--ink);
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+.chart-tip .tip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+/* Value leads, series name follows: the legend's hierarchy inverted, because
+   here the reader already has the series and wants the number. */
+.chart-tip .tip-value {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+.chart-tip .tip-key {
+  width: 9px;
+  height: 2px;
+  border-radius: 1px;
+  flex: none;
+}
+
+/* ---- Table view ---------------------------------------------------------- */
+.chart-table {
+  margin-top: 0.7rem;
+  max-height: 260px;
+  overflow: auto;
+}
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.chart-table th,
+.chart-table td {
+  padding: 0.3rem 0.5rem;
+  text-align: right;
+  border-bottom: 1px solid var(--line-hairline);
+  white-space: nowrap;
+}
+.chart-table th:first-child,
+.chart-table td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+/* Only the column headings stick and wear the header tint. A row heading is
+   the category name, not a second header band. */
+.chart-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--paper-sunken);
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+.chart-table tbody th {
+  font-weight: 500;
+  color: var(--ink);
+}
+.chart-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* ---- Donut --------------------------------------------------------------- */
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.donut-centre {
+  text-anchor: middle;
+}
+.donut-centre .centre-value {
+  fill: var(--ink);
+  font-size: 26px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+}
+.donut-centre .centre-label {
+  fill: var(--ink-muted);
+  font-size: 10.5px;
+  font-family: var(--font-ui);
+}
+.donut-legend {
+  flex: 1 1 148px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-xs);
+}
+.donut-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  list-style: none;
+  color: var(--ink-muted);
+  cursor: default;
+}
+.donut-legend .legend-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.donut-legend .legend-value {
+  margin-left: auto;
+}
+.donut-legend .legend-share {
+  color: var(--ink-faint);
+  width: 3.1rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Heatmap ------------------------------------------------------------- */
+.heat-scale {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.55rem;
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+.heat-scale .swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+
+/* ---- Forced colours ------------------------------------------------------ */
+/* Where the OS overrides colour entirely, lightness steps go with it. Marks get
+   an outline so the shapes survive; the table view carries the numbers. */
+@media (forced-colors: active) {
+  .mark {
+    forced-color-adjust: none;
+    stroke: CanvasText;
+    stroke-width: 1;
+  }
+  .has-hover .mark:not(.is-hovered) {
+    opacity: 1;
+    stroke-dasharray: 2 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark,
+  .insights-body {
+    transition: none;
+  }
+}

@@ -99,7 +99,7 @@ export function TeamTab({
             <option value="">Select someone to add…</option>
             {candidates.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.full_name} — {u.roles.map((r) => r.name).join(", ") || "no role"}
+                {u.full_name} · {u.roles.map((r) => r.name).join(", ") || "no role"}
                 {u.status === "pending_invite" ? " (invite pending)" : ""}
               </option>
             ))}
@@ -139,9 +139,9 @@ export function TeamTab({
                 )}
               </td>
               <td>{m.email}</td>
-              <td className="muted">{m.job_title ?? "—"}</td>
+              <td className="muted">{m.job_title ?? "-"}</td>
               <td className="muted">
-                {m.added_at ? new Date(m.added_at).toLocaleDateString() : "—"}
+                {m.added_at ? new Date(m.added_at).toLocaleDateString() : "-"}
               </td>
               {canManage && (
                 <td className="row-actions">

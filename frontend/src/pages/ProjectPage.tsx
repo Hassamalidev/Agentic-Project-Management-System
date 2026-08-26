@@ -11,6 +11,7 @@ import { Board, type MovePayload } from "@/components/Board";
 import { TaskDrawer } from "@/components/TaskDrawer";
 import { NewTaskForm } from "@/components/NewTaskForm";
 import { TeamTab } from "@/components/TeamTab";
+import { InsightsTab } from "@/components/InsightsTab";
 import { initials, trimPoints } from "@/components/TaskCard";
 import { Button, EmptyState, Notice, Spinner } from "@/components/ui";
 import { SCOPE_RANK, type Page } from "@/lib/types";
@@ -22,7 +23,7 @@ import type {
   Task,
 } from "@/lib/pm-types";
 
-type Tab = "board" | "backlog" | "sprints" | "epics" | "team";
+type Tab = "board" | "backlog" | "sprints" | "epics" | "insights" | "team";
 
 export default function ProjectPage() {
   const { projectId = "" } = useParams();
@@ -65,7 +66,7 @@ export default function ProjectPage() {
   const epics = useQuery({
     queryKey: ["epics", projectId],
     queryFn: () => api.get<EpicProgress[]>(`/projects/${projectId}/epics`),
-    enabled: tab === "epics" || tab === "board" || composing,
+    enabled: tab === "epics" || tab === "board" || tab === "insights" || composing,
   });
 
   const backlog = useQuery({
@@ -197,7 +198,7 @@ export default function ProjectPage() {
       )}
 
       <div className="tabs">
-        {(["board", "backlog", "sprints", "epics", "team"] as Tab[]).map((t) => (
+        {(["board", "backlog", "sprints", "epics", "insights", "team"] as Tab[]).map((t) => (
           <button
             key={t}
             className={tab === t ? "tab active" : "tab"}
@@ -346,7 +347,7 @@ export default function ProjectPage() {
                     <td>
                       <span className={`badge prio-badge-${t.priority}`}>{t.priority}</span>
                     </td>
-                    <td>{t.story_points ? trimPoints(t.story_points) : "—"}</td>
+                    <td>{t.story_points ? trimPoints(t.story_points) : "-"}</td>
                     <td>
                       <div className="avatars">
                         {t.assignees.map((a) => (
@@ -411,6 +412,10 @@ export default function ProjectPage() {
             );
           })}
         </div>
+      )}
+
+      {tab === "insights" && (
+        <InsightsTab project={p} sprints={sprints.data ?? []} epics={epics.data ?? []} />
       )}
 
       {tab === "team" && (

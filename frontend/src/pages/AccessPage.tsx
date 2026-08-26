@@ -1,5 +1,5 @@
 /**
- * "My access" — what this role can actually do, proved rather than described.
+ * "My access": what this role can actually do, proved rather than described.
  *
  * This was the landing page in Phase 1. It earns its place in the product, but
  * not as the first screen someone sees each morning, so it now lives on its own
@@ -101,7 +101,7 @@ export default function AccessPage() {
         <div className="card stat">
           <span className="stat-label">Roles held</span>
           <span className="stat-value">{user.roles.length}</span>
-          <span className="muted">{user.roles.map((r) => r.slug).join(", ") || "—"}</span>
+          <span className="muted">{user.roles.map((r) => r.slug).join(", ") || "-"}</span>
         </div>
         <div className="card stat">
           <span className="stat-label">Effective permissions</span>
@@ -111,7 +111,7 @@ export default function AccessPage() {
         <div className="card stat">
           <span className="stat-label">People in organization</span>
           <span className="stat-value">
-            {directory ? directory.total : scopeFor("user:list") === "none" ? "—" : "…"}
+            {directory ? directory.total : scopeFor("user:list") === "none" ? "-" : "…"}
           </span>
           <span className="muted">
             {scopeFor("user:list") === "none" ? "not visible to your role" : "including you"}

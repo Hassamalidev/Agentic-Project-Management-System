@@ -6,8 +6,8 @@
  * stable hash into a small warm ramp means the same person is the same colour
  * everywhere, and a row of assignees is distinguishable at a glance.
  *
- * The ramp stays inside the chai family — cinnamon, clove, amber and two
- * derived neighbours — so it reads as one palette rather than confetti.
+ * The ramp stays inside the chai family: cinnamon, clove, amber and two
+ * derived neighbours, so it reads as one palette rather than confetti.
  */
 
 const TONES = [

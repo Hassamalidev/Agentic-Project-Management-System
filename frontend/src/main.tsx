@@ -11,6 +11,7 @@ import "@/styles/tokens.css";
 import "@/styles/app.css";
 import "@/styles/auth.css";
 import "@/styles/delivery.css";
+import "@/styles/charts.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -247,11 +247,11 @@ export function TaskDrawer({
               </Row>
 
               <Row label="Story points">
-                <span>{t.story_points ? trimPoints(t.story_points) : "—"}</span>
+                <span>{t.story_points ? trimPoints(t.story_points) : "-"}</span>
               </Row>
 
               <Row label="Due">
-                <span>{t.due_date ? new Date(t.due_date).toLocaleDateString() : "—"}</span>
+                <span>{t.due_date ? new Date(t.due_date).toLocaleDateString() : "-"}</span>
               </Row>
 
               {t.started_at && (

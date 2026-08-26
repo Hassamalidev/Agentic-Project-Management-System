@@ -7,7 +7,7 @@
  * copying two strings.
  *
  * It renders nothing at all unless the server says the demo organization
- * exists and this is not production — see `GET /auth/demo-accounts`. The client
+ * exists and this is not production, see `GET /auth/demo-accounts`. The client
  * never hard-codes the credentials, so a deployment without demo data simply
  * has no button, with no build flag to remember.
  */
@@ -83,8 +83,8 @@ export function DemoCredentials({
       {open && (
         <div className="demo-body">
           <p className="demo-hint">
-            Six roles in {organization ?? "the demo organization"}. Pick one to sign in —
-            the same board looks different to each.
+            Six roles in {organization ?? "the demo organization"}. Pick one to sign in. The
+            same board looks different to each.
           </p>
 
           <ul className="demo-list">

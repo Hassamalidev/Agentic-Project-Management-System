@@ -5,7 +5,7 @@
  * caller's scope for free: a Developer searching finds tasks on their projects
  * and nothing else, because `GET /tasks?search=` is already scope-filtered
  * server-side. There is no separate search index to keep in step with
- * permissions — which is the usual way search leaks data in a tenanted app.
+ * permissions, which is the usual way search leaks data in a tenanted app.
  *
  * Queries are debounced and aborted on each keystroke: on a cold free-tier
  * backend an un-debounced palette would queue a request per character.

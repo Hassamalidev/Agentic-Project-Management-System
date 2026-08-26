@@ -1,4 +1,4 @@
-# ADR 001 — Phase 1 foundation
+# ADR 001: Phase 1 foundation
 
 Decisions taken while building authentication, RBAC and the audit trail, with
 the reasoning that would otherwise be lost. Each has a **status** so a future
@@ -42,7 +42,7 @@ nothing being persisted in storage.
 
 Concurrent 401s share a single in-flight refresh. Without that, ten parallel
 requests would fire ten refreshes, and since tokens rotate, nine would look like
-replays and log the user out — a self-inflicted denial of service.
+replays and log the user out, a self-inflicted denial of service.
 
 ---
 
@@ -66,7 +66,7 @@ attack is visible afterwards.
 **Status:** decided during implementation, after a test caught the gap
 
 A stateless JWT stays valid until it expires. That meant logout and password
-reset left the current access token usable for up to 15 minutes — so "sign out
+reset left the current access token usable for up to 15 minutes, so "sign out
 everywhere" was not true.
 
 The JWT carries its refresh family id (`sid`). `get_principal` verifies the
@@ -98,7 +98,7 @@ roles.
 `argon2-cffi` directly, not `passlib` (semi-abandoned, and bcrypt 4.x broke its
 backend detection).
 
-Parameters: **19 MiB, t=2, p=1** — OWASP's floor. The library default of 64 MiB
+Parameters: **19 MiB, t=2, p=1**, OWASP's floor. The library default of 64 MiB
 per hash would let a handful of concurrent logins exhaust Render's 512 MB
 instance. If you move to a paid instance, raise `ARGON2_MEMORY_KIB`; stored
 hashes are upgraded transparently on next login via `check_needs_rehash`.
@@ -125,8 +125,8 @@ free-tier answer.
 **Status:** decided (you chose the pluggable option)
 
 `EmailSender` protocol with `console`, `resend` and `brevo` implementations
-selected by `EMAIL_BACKEND`. The console backend logs the whole message —
-including the link — so the full auth flow is testable with no provider account.
+selected by `EMAIL_BACKEND`. The console backend logs the whole message,
+including the link, so the full auth flow is testable with no provider account.
 It is **refused in production**, because silently dropping every password reset
 is worse than failing to boot.
 
@@ -161,7 +161,7 @@ accidental.
 
 One entry point, `app/services/audit.record()`, so there is exactly one place
 that decides what an entry looks like and one place that redacts. Entries join
-the caller's transaction — an action that rolls back leaves no log claiming it
+the caller's transaction, so an action that rolls back leaves no log claiming it
 happened.
 
 Only changed fields are stored. Whole-row dumps are unreadable and would consume
@@ -169,7 +169,7 @@ Neon's 0.5 GB quickly. Secrets are stripped by field name before write; the smok
 test asserts no password or token value appears in the trail.
 
 No update or delete endpoint exists. **This is a convention, not a database
-constraint** — the app role holds `UPDATE` and `DELETE` on the table. Making it
+constraint**; the app role holds `UPDATE` and `DELETE` on the table. Making it
 truly immutable needs a trigger or a revoked grant, which is worth doing if the
 log ever becomes compliance evidence.
 
@@ -181,7 +181,7 @@ log ever becomes compliance evidence.
 
 Adding a value to a real Postgres enum is restricted inside a transaction and
 makes Alembic downgrades awkward. A CHECK constraint is a plain `ALTER`. Phase 2
-and 3 will add task statuses, priorities and leave types — this will pay for
+and 3 will add task statuses, priorities and leave types; this will pay for
 itself.
 
 ---
@@ -194,7 +194,7 @@ itself.
 only).
 
 This was not the original design. Docker's `POSTGRES_USER` is a **superuser**,
-and superusers bypass RLS unconditionally — `FORCE ROW LEVEL SECURITY` binds only
+and superusers bypass RLS unconditionally; `FORCE ROW LEVEL SECURITY` binds only
 the table *owner*. The policies were present, enabled, and doing nothing, while
 every endpoint returned correct-looking data because the application filter still
 worked.
@@ -227,7 +227,7 @@ so this is a development-only concern.
 - New tenant-scoped tables need `organization_id`, an RLS policy in a migration,
   and the `ALTER DEFAULT PRIVILEGES` grant to `pm_app` is already in place.
 - `Scope.PROJECT` and `Scope.ASSIGNED` are defined and returned by `require(...)`
-  but nothing consumes them yet — there are no projects. Phase 2's first job is a
+  but nothing consumes them yet; there are no projects. Phase 2's first job is a
   `scoped_query` helper that turns a scope into a `WHERE` clause once, rather than
   per handler.
 - **Always commit through `Principal.commit()`.** Tenant scoping is

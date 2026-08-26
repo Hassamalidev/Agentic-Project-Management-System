@@ -151,7 +151,7 @@ async def set_members(
 
     Every id is verified to belong to the same organization first. Without that
     check, a crafted request could add a user from another tenant and hand them
-    project-scoped access across the boundary — the one place where membership
+    project-scoped access across the boundary, the one place where membership
     could be used to defeat tenant isolation.
     """
     wanted = set(user_ids) | (always_keep or set())

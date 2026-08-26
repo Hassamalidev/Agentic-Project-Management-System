@@ -4,7 +4,7 @@
    The board is where a PM tool is judged, so it gets the most deliberate
    treatment: columns are rails rather than boxes, cards carry only what you can
    act on at a glance, and colour is reserved for the two things that actually
-   change a decision — priority and blockage.
+   change a decision; priority and blockage.
    ========================================================================== */
 
 /* ---- Project cards ------------------------------------------------------- */
@@ -183,7 +183,13 @@
   gap: 0.4rem;
   overflow-y: auto;
   min-height: 52px;
-  padding: 0 0.05rem 0.1rem;
+  /* Room on the right for the scrollbar to sit in, so a thumb never lands on a
+     card's edge and the column's cards stay optically centred whether or not
+     the column happens to overflow. */
+  padding: 0 0.35rem 0.1rem 0.05rem;
+  /* Keeps the gutter reserved in browsers that support it, so the cards do not
+     shift sideways the moment a column grows past its height. */
+  scrollbar-gutter: stable;
 }
 .column-empty {
   text-align: center;
@@ -332,8 +338,8 @@
 }
 
 /* Type marks are monochrome. Giving each of five types its own hue meant a
-   board of mixed work looked like confetti, and the shapes — square, star,
-   bug, gear, triangle — already tell them apart. Colour on a card is reserved
+   board of mixed work looked like confetti, and the shapes; square, star,
+   bug, gear, triangle; already tell them apart. Colour on a card is reserved
    for the two things that change what you do next: urgency and blockage. */
 .task-type {
   display: inline-flex;

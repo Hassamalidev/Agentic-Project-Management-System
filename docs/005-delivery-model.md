@@ -1,4 +1,4 @@
-# Phase 2a — Delivery model
+# Phase 2a: Delivery model
 
 Projects, epics, sprints, tasks and the board, plus the piece Phase 1 designed
 but could not exercise: what `PROJECT` and `ASSIGNED` scope actually mean.
@@ -46,7 +46,7 @@ ungrouped**. Neither is an error state.
 
 ### Subtasks are one level deep
 
-`tasks.parent_id` exists, but a subtask cannot itself have subtasks — enforced
+`tasks.parent_id` exists, but a subtask cannot itself have subtasks, enforced
 on create and on update. Arbitrary nesting makes roll-ups, boards and burndown
 ambiguous, and the tools that allowed it regret it.
 
@@ -84,7 +84,7 @@ correct even after a column is renamed or recategorised.
 ### Card ordering
 
 `tasks.position` is a float. Dropping a card between two others writes the
-midpoint of their positions — one `UPDATE`, not a renumbering of the column.
+midpoint of their positions, one `UPDATE` rather than a renumbering of the column.
 
 Doubles run out of precision after roughly 50 consecutive splits in the same
 gap, so `column_needs_rebalance()` checks before each move and
@@ -108,7 +108,7 @@ the card rather than landing it somewhere random.
 ### Dependencies
 
 Stored one-way (`source blocks target`). "Blocked by" is the same rows read from
-the other end — storing both directions invites them to disagree.
+the other end; storing both directions invites them to disagree.
 
 Adding a `blocks` link runs a breadth-first walk of the existing graph; if it
 would close a loop the request is refused with the offending path in
@@ -122,7 +122,7 @@ would leave a card flagged as blocked forever once its prerequisite was done.
 ## What scope means, concretely
 
 Phase 1 defined `PROJECT` and `ASSIGNED` but had no rows to apply them to.
-`app/permissions/scoping.py` is where they become SQL — one file, so the
+`app/permissions/scoping.py` is where they become SQL in one file, so the
 translation is written once rather than re-derived per handler.
 
 | Scope | Projects | Tasks |
@@ -153,7 +153,7 @@ picked it up yet.
 
 A Developer holds `task:read` at `project` and `task:update` at `assigned`. A
 naive implementation loads the row under the write scope and returns 404 for a
-card the user can plainly see on their board — which reads as a bug.
+card the user can plainly see on their board, which reads as a bug.
 
 So `load_task_for_write` loads under the caller's **read** scope, then tests the
 **write** scope separately and returns a 403 that says exactly what is missing:
@@ -168,7 +168,7 @@ So `load_task_for_write` loads under the caller's **read** scope, then tests the
 `GET /tasks/{id}` also returns `can_edit`, computed by running the caller's own
 write scope against that exact row. The UI disables controls from it, so a
 Developer sees a read-only panel for a teammate's card and a full editor for
-their own — without reimplementing scope rules client-side.
+their own, without reimplementing scope rules client-side.
 
 The board does the same per card: `canMoveTask()` mirrors `task_filter`'s
 `ASSIGNED` case, so a card that would be refused is not draggable at all rather
@@ -176,7 +176,7 @@ than draggable-then-403.
 
 ## Project membership
 
-Membership is what makes project scope concrete. It is deliberately **binary** —
+Membership is what makes project scope concrete. It is deliberately **binary**:
 you are a member or you are not.
 
 A user's organization-level role governs *what* they can do; membership governs
@@ -184,7 +184,7 @@ A user's organization-level role governs *what* they can do; membership governs
 project and a Developer on another) means effective permissions stop being a
 per-request constant and become per-row, which is a substantially more expensive
 checker. If that requirement arrives, the migration is a nullable `role_id` on
-`project_members` plus a project-aware branch in the checker — the tables do not
+`project_members` plus a project-aware branch in the checker; the tables do not
 change.
 
 Two consequences worth knowing:
@@ -199,7 +199,7 @@ Two consequences worth knowing:
 ## Sprints
 
 At most one active sprint per project, enforced by a partial unique index rather
-than a service-layer check — so two concurrent "start sprint" calls cannot slip
+than a service-layer check, so two concurrent "start sprint" calls cannot slip
 both through:
 
 ```sql
@@ -227,7 +227,7 @@ measured as points *completed* per sprint.
 
 ## Row-level security
 
-All ten new tables carry a `tenant_isolation` policy — including the join
+All ten new tables carry a `tenant_isolation` policy, including the join
 tables, which is why `organization_id` is denormalised onto them. A policy that
 had to reach through `tasks` to find the tenant would mean a correlated subquery
 on every row read of `task_assignees`, which the board query touches constantly.
@@ -242,7 +242,7 @@ boot in production if the guarantee is not real.
   number of columns.
 - **Every per-card lookup is batched.** Assignees, labels, subtask counts and
   blocker counts are one grouped query each for the whole page. A 60-card board
-  would otherwise issue 240 round trips — fine locally, ruinous against a Neon
+  would otherwise issue 240 round trips, fine locally, ruinous against a Neon
   instance waking from suspend.
 - **Epic and sprint roll-ups are one grouped query**, not N.
 - **Moves are optimistic in the UI.** The card repositions immediately and rolls
@@ -272,7 +272,7 @@ reloads the page to prove the move was persisted rather than merely optimistic.
 - `sprints.committed_points` is captured and waiting for the burndown.
 - `tasks.started_at` / `completed_at` are maintained and waiting for cycle-time
   and lead-time distributions.
-- `WorkflowState.category` is what those charts should group on — never the
+- `WorkflowState.category` is what those charts should group on, never the
   column name.
 - Attachments will use Cloudflare R2 with presigned uploads, so file bytes never
   pass through Render's 512 MB instance.

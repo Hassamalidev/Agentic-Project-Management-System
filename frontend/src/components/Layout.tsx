@@ -75,7 +75,7 @@ export default function Layout() {
   // Global bindings. Everything except Cmd-K is suppressed while the caret is
   // in a field, so typing "g" into a search box does not navigate away.
   useEffect(() => {
-    // "g" then "w"/"p" — a leader key, the convention in tools like GitHub and
+    // "g" then "w"/"p", a leader key, the convention in tools like GitHub and
     // Linear. It expires so a stray "g" does not hijack the next keystroke.
     let leader: number | null = null;
 

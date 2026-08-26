@@ -6,7 +6,7 @@ Single source of truth, shared by two consumers that must never disagree:
 * ``app.api.v1.auth`` offers the credentials on the sign-in page.
 
 If these drifted apart, the sign-in page would advertise accounts that do not
-exist — so the constants live here rather than in either consumer.
+exist, so the constants live here rather than in either consumer.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ DEMO_PEOPLE: tuple[DemoPerson, ...] = (
         "Engineering Director",
         "admin",
         "Admin",
-        "Everything in the organization — but no HR data at all.",
+        "Everything in the organization, but no HR data at all.",
     ),
     DemoPerson(
         "pm@example.com",
@@ -74,7 +74,7 @@ DEMO_PEOPLE: tuple[DemoPerson, ...] = (
         "People Operations",
         "hr",
         "HR",
-        "No projects whatsoever — HR is isolated by the permission matrix.",
+        "No projects whatsoever; HR is isolated by the permission matrix.",
     ),
     DemoPerson(
         "client@example.com",

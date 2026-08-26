@@ -32,6 +32,7 @@ from app.schemas.auth import (
     DemoAccount,
     DemoAccountsResponse,
     ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
     RegisterRequest,
     ResendVerificationRequest,
@@ -220,7 +221,8 @@ async def resend_verification(
 @router.post(
     "/forgot-password",
     status_code=status.HTTP_202_ACCEPTED,
-    response_model=MessageResponse,
+    response_model=ForgotPasswordResponse,
+    response_model_exclude_none=True,
     summary="Start a password reset",
 )
 async def forgot_password(
@@ -228,24 +230,41 @@ async def forgot_password(
     background: BackgroundTasks,
     db: UnscopedDb,
     meta: RequestMetaDep,
-) -> MessageResponse:
+) -> ForgotPasswordResponse:
+    """Always 202, so the response cannot be used to discover which addresses
+    are registered. See :class:`ForgotPasswordResponse` for the development-only
+    field and the two conditions that gate it.
+    """
+    dev_url: str | None = None
     user = await auth_service.get_user_by_email(db, payload.email)
     if user and user.password_hash:
         token = await auth_service.create_verification_token(
             db, user=user, purpose=VerificationPurpose.PASSWORD_RESET
         )
         await commit_unscoped(db)
-        background.add_task(
-            email_service.send_email,
-            email_service.password_reset_email(
-                to=user.email, full_name=user.full_name, token=token
-            ),
+        message = email_service.password_reset_email(
+            to=user.email, full_name=user.full_name, token=token
         )
+        background.add_task(email_service.send_email, message)
+        if _dev_link_allowed():
+            dev_url = email_service.reset_link(token)
+            log.warning(
+                "password_reset_link_returned_to_caller",
+                user=user.email,
+                reason="console email backend outside production",
+            )
     else:
         log.info("password_reset_requested_unknown_email", email=payload.email)
-    return MessageResponse(
-        message="If an account exists for that address, a reset link has been sent."
+
+    return ForgotPasswordResponse(
+        message="If an account exists for that address, a reset link has been sent.",
+        dev_reset_url=dev_url,
     )
+
+
+def _dev_link_allowed() -> bool:
+    """Both conditions, checked independently so either one fails closed."""
+    return not settings.is_production and settings.email_backend == "console"
 
 
 @router.post(
@@ -337,7 +356,7 @@ async def demo_accounts(db: UnscopedDb) -> DemoAccountsResponse:
 
     1. **Not production.** These are published, weak, shared credentials. A
        production deployment must never advertise them, whatever is in its
-       database — so the environment is checked first and short-circuits.
+       database, so the environment is checked first and short-circuits.
     2. **The demo organization actually exists**, and each account is confirmed
        present and active. Listing a login that has been deleted would send
        someone to a form that cannot succeed.

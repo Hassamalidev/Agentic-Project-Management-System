@@ -3,7 +3,7 @@
  *
  * These replace the unicode glyphs (◇ ● ▣) the first pass used. Glyphs render
  * at whatever weight and baseline the system font decides, so they never quite
- * line up with the text beside them — which is most of why an interface built
+ * line up with the text beside them, which is most of why an interface built
  * from them looks approximate. Real paths sit on the baseline, take
  * `currentColor`, and scale cleanly.
  *
@@ -49,7 +49,8 @@ export type IconName =
   | "copy"
   | "settings"
   | "keyboard"
-  | "external";
+  | "external"
+  | "chart";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   board: (
@@ -198,6 +199,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <rect x="2.5" y="6" width="19" height="12" rx="2" />
       <path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M6 13h.01M18 13h.01M9.5 14.5h5" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M4 20.5h16" />
+      <path d="M7 20.5v-6M12 20.5V7M17 20.5v-9" />
     </>
   ),
   external: (

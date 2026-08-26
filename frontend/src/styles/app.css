@@ -4,7 +4,7 @@
    Three rules hold the look together:
 
    1. Structure comes from hairlines and tint, not from drop shadows. A shadow
-      appears only on things that genuinely float — the drawer, the command
+      appears only on things that genuinely float; the drawer, the command
       palette, a dragged card. Everything else sits flat on paper.
    2. Type does the hierarchy. A serif display face for titles against a compact
       sans for everything else gives a page a shape before any colour is added.
@@ -32,6 +32,48 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: "cv05" 1, "ss01" 1;
+}
+
+/* ---- Scrollbars ---------------------------------------------------------- */
+/* The platform default is a grey rail with hard edges and its own idea of
+   contrast; inside a board column it read as a second border stapled to the
+   card. This is the same hairline the rest of the interface is drawn with: no
+   track at all, and a rounded thumb one step off the surface.
+
+   It stays visible rather than fading in on hover. A column with six cards
+   below the fold has to look like one, and a rail that appears only once you
+   are already pointing at it cannot tell you that.
+
+   Both syntaxes are here, and the order of precedence is the opposite of what
+   it looks like. `scrollbar-width` and `scrollbar-color` are the standard, and
+   Chrome 121 and later honour them and then *ignore* the `::-webkit-` rules on
+   the same element. So the standard properties are what actually paint in
+   current Chrome and Firefox, and the `::-webkit-` block is the fallback that
+   keeps older Safari and Chrome from falling back to the platform default. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: var(--r-pill);
+  /* Drawn inside a transparent border so the thumb is 6px of visible rail with
+     2px of air either side, rather than a bar wedged against the content. */
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+  background-clip: padding-box;
 }
 
 /* ---- Type scale ---------------------------------------------------------- */

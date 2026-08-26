@@ -139,7 +139,7 @@ export default function UsersPage() {
                         permission="role:assign"
                         minScope="organization"
                         fallback={
-                          <span>{u.roles.map((r) => r.name).join(", ") || "—"}</span>
+                          <span>{u.roles.map((r) => r.name).join(", ") || "-"}</span>
                         }
                       >
                         {isSelf ? (
@@ -147,7 +147,7 @@ export default function UsersPage() {
                           // own admin role could lock the organization out of user
                           // management entirely.
                           <span title="You cannot change your own roles">
-                            {u.roles.map((r) => r.name).join(", ") || "—"}
+                            {u.roles.map((r) => r.name).join(", ") || "-"}
                           </span>
                         ) : (
                           <select

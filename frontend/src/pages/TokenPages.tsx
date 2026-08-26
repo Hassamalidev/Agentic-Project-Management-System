@@ -66,18 +66,43 @@ export function VerifyEmailPage() {
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Present only when the server is running the console email backend outside
+  // production, i.e. when nothing was actually sent. Absent in every other
+  // case, so this cannot become a way to read a link that was really mailed.
+  const [devLink, setDevLink] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    setError(null);
     setBusy(true);
     try {
-      await api.post("/auth/forgot-password", { email }, { skipAuthRetry: true });
-    } finally {
+      const reply = await api.post<{ message: string; dev_reset_url?: string }>(
+        "/auth/forgot-password",
+        { email },
+        { skipAuthRetry: true },
+      );
       // The endpoint answers 202 whether or not the address exists, so the UI
-      // must not branch on the result either. Branching here would reintroduce
-      // the account enumeration the backend deliberately avoids.
+      // must not branch on *that* either. Branching on it would reintroduce the
+      // account enumeration the backend deliberately avoids.
       setSent(true);
+      setDevLink(reply.dev_reset_url ?? null);
+    } catch (err) {
+      // But a request that never landed is a different thing entirely, and the
+      // first version reported it as success: `setSent(true)` sat in a `finally`,
+      // so a dead backend, a 500 or an offline laptop all rendered "check your
+      // inbox" and the person waited for an email that was never going to come.
+      // Anti-enumeration is about not distinguishing *addresses*; it was never a
+      // reason to swallow transport failures.
+      setError(
+        err instanceof ApiError
+          ? err.status === 429
+            ? "Too many requests. Wait a minute and try again."
+            : err.message
+          : "Could not reach the server. Check your connection and try again.",
+      );
+    } finally {
       setBusy(false);
     }
   }
@@ -87,13 +112,27 @@ export function ForgotPasswordPage() {
       <form className="card auth-card" onSubmit={onSubmit}>
         <h1>Reset your password</h1>
         {sent ? (
-          <Notice kind="success" title="Check your inbox">
-            If an account exists for {email}, a reset link is on its way. It expires in 30
-            minutes and can be used once.
-          </Notice>
+          <>
+            <Notice kind="success" title="Check your inbox">
+              If an account exists for {email}, a reset link is on its way. It expires in 30
+              minutes and can be used once.
+            </Notice>
+            {devLink && (
+              <Notice kind="warning" title="Development only">
+                This server is not configured to send email, so nothing left the machine.
+                The link the message would have carried:
+                {/* The URL itself is the link text: a debugging aid you often want
+                    to copy into another browser, not just click here. */}
+                <a className="dev-link" href={devLink}>
+                  {devLink}
+                </a>
+              </Notice>
+            )}
+          </>
         ) : (
           <>
             <p className="muted">We will email you a link to choose a new password.</p>
+            {error && <Notice kind="error">{error}</Notice>}
             <Field
               label="Email"
               name="email"

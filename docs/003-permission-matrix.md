@@ -1,4 +1,4 @@
-# Phase 1 — Permission matrix
+# Phase 1: Permission matrix
 
 ## The shape
 
@@ -9,14 +9,14 @@ A **grant** is a permission plus a **scope**, which answers *over which rows?*
 
 | Scope | Meaning |
 |---|---|
-| `own` | Rows whose subject is the actor — their own profile, their own leave request |
+| `own` | Rows whose subject is the actor: their own profile, their own leave request |
 | `assigned` | Rows the actor is assigned to or participates in |
 | `project` | Rows belonging to projects the actor is a member of |
 | `organization` | Any row in the actor's own organization |
 | `all` | Across every organization. Platform level. |
 
 Scope is what makes one permission serve six roles. A Developer and a Project
-Manager both hold `task:update` — at `assigned` and `project` respectively. The
+Manager both hold `task:update`, at `assigned` and `project` respectively. The
 alternative would be a vocabulary of `task:update_own`, `task:update_project`,
 `task:update_any`, and route handlers back to branching on role names.
 
@@ -52,7 +52,7 @@ Three places, in this order:
    granted, and the handler narrows its query with it. `Scope.ALL` sees every
    organization; anything narrower is pinned to the caller's own.
 
-3. **Database level (the backstop).** Postgres RLS — see
+3. **Database level (the backstop).** Postgres RLS, see
    [002-erd.md](./002-erd.md#row-level-security).
 
 The UI's `can()` helper mirrors the same comparison so a control is hidden
@@ -63,12 +63,12 @@ control: bypassing it in devtools reveals a button that returns 403.
 
 The access token carries role *slugs*, but the backend never trusts them for
 authorization. Effective permissions are recomputed from the database on every
-request — one indexed three-table join.
+request, one indexed three-table join.
 
 That buys immediate revocation: removing a role takes effect on the user's very
 next call rather than whenever their 15-minute token happens to expire. If this
 ever shows up in profiling, the fix is a short TTL cache keyed on
-`(user_id, roles_updated_at)` — **not** moving grants into the JWT, which would
+`(user_id, roles_updated_at)`: **not** moving grants into the JWT, which would
 reintroduce exactly the staleness this avoids.
 
 ## Adding a custom role
@@ -94,7 +94,7 @@ It takes effect on the assignee's next request. Two guards apply:
 
 - **You cannot grant what you do not hold**, at a scope wider than your own.
   Without this, `role:create` would be equivalent to Super Admin. An Admin
-  attempting to grant `employee:read` gets 403 `privilege_escalation` — because
+  attempting to grant `employee:read` gets 403 `privilege_escalation`, because
   Admin has no HR access to give away.
 - **`scope: "all"` is rejected with 422.** It crosses tenant boundaries and is
   seeded onto the built-in Super Admin role only.
@@ -109,15 +109,15 @@ the other way would make the Phase 3 isolation requirement unenforceable.
 **HR has no delivery access.** No `project`, `epic`, `sprint`, `task`, `comment`
 or `time_entry` grants at all.
 
-**Developers keep `own`-scope leave and attendance.** That is self-service — a
-developer filing their own leave request — not HR visibility. The unit tests
+**Developers keep `own`-scope leave and attendance.** That is self-service; a
+developer filing their own leave request, not HR visibility. The unit tests
 assert `<= own` for delivery roles on HR resources rather than "absent", so this
 distinction is explicit rather than accidental.
 
 **Client is read-only apart from commenting.** No `time_entry`, no user
 directory, no audit log, and nothing above `project` scope. Whether a specific
-comment is client-visible is a row-level concern for Phase 2's comment service —
-the matrix decides *whether* they can read comments, not *which*.
+comment is client-visible is a row-level concern for Phase 2's comment service.
+The matrix decides *whether* they can read comments, not *which*.
 
 **Admin cannot create or delete organizations.** Only `read`, `update` and
 `manage` on their own. Tenant creation is self-service signup or a Super Admin
@@ -127,7 +127,7 @@ action.
 `all` scope as ordinary rows. There is no `if user.is_super_admin: return True`
 anywhere in the checker, so the code path exercised for ordinary users is the
 same one that runs for the most privileged. `is_platform_admin` is derived from
-*holding an ALL-scoped grant*, not from a role name — so a custom platform role
+*holding an ALL-scoped grant*, not from a role name, so a custom platform role
 behaves identically.
 
 ## Guard rails against lockout
@@ -239,7 +239,7 @@ user:update                all           organization  -             -          
 
 ## Guarding the design
 
-`backend/tests/test_permissions.py` asserts these claims directly — HR isolation,
+`backend/tests/test_permissions.py` asserts these claims directly: HR isolation,
 client read-only, ALL-scope exclusivity, registry integrity, widest-scope
 resolution. 31 tests, no database required. They exist because a one-line edit to
 the registry can quietly widen access in a way no manual click-through would

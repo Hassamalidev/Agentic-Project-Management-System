@@ -3,7 +3,7 @@
  *
  * Closes a real gap: the API has had `PATCH /users/me` and
  * `POST /auth/change-password` since Phase 1, but there was no way to reach
- * either from the interface — you could be locked into a password you were
+ * either from the interface; you could be locked into a password you were
  * given in an invitation email and never change it.
  *
  * Changing a password ends every session, including this one. That is the

@@ -119,7 +119,7 @@ async def rebalance_column(session: AsyncSession, state_id: UUID) -> None:
     """Renumber a column onto clean multiples of the step.
 
     Only runs when consecutive midpoint insertions have squeezed the gap below
-    float resolution — rare, but a board that hits it would otherwise start
+    float resolution, rare, but a board that hits it would otherwise start
     silently mis-ordering cards.
     """
     tasks = list(
@@ -399,7 +399,7 @@ async def blocked_counts(session: AsyncSession, task_ids: list[UUID]) -> dict[UU
     """How many *unfinished* tasks block each of these.
 
     A dependency on something already done is not a blocker, so the join filters
-    on state category rather than counting raw links — otherwise every finished
+    on state category rather than counting raw links, since otherwise every finished
     prerequisite would keep showing a card as blocked forever.
     """
     if not task_ids:

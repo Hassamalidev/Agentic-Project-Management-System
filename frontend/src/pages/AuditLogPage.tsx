@@ -149,7 +149,7 @@ function Change({
   context: Record<string, unknown> | null;
 }) {
   if (!before && !after) {
-    return context ? <span className="muted mono-sm">{summarize(context)}</span> : <span className="dash">—</span>;
+    return context ? <span className="muted mono-sm">{summarize(context)}</span> : <span className="dash">-</span>;
   }
   const keys = Array.from(new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]));
   return (
@@ -167,8 +167,8 @@ function Change({
 }
 
 function render(value: unknown): string {
-  if (value === undefined || value === null) return "—";
-  if (Array.isArray(value)) return value.join(", ") || "—";
+  if (value === undefined || value === null) return "-";
+  if (Array.isArray(value)) return value.join(", ") || "-";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }

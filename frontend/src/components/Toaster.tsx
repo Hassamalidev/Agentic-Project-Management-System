@@ -5,7 +5,7 @@
  * Those pushed the layout around on every save and had to be dismissed by hand;
  * a toast confirms and gets out of the way.
  *
- * Errors do not auto-dismiss — if something failed, the person needs time to
+ * Errors do not auto-dismiss; if something failed, the person needs time to
  * read why, and losing the message after four seconds is how a failure turns
  * into a mystery.
  */

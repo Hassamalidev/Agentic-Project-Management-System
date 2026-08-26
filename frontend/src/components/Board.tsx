@@ -211,7 +211,7 @@ function Column({
       ref={setNodeRef}
       className={`board-column${isOver ? " is-over" : ""}${overLimit ? " over-wip" : ""}`}
     >
-      <header className="column-head" title={`${name} — counts as ${category.replace(/_/g, " ")}`}>
+      <header className="column-head" title={`${name}, counts as ${category.replace(/_/g, " ")}`}>
         <span className="column-dot" style={{ background: color }} aria-hidden />
         <h3>{name}</h3>
         <span className="column-count">

@@ -1,5 +1,5 @@
 /* =============================================================================
-   Spiced chai — design tokens
+   Spiced chai: design tokens
    =============================================================================
    The four brand colours are fixed:
 
@@ -8,7 +8,7 @@
    Four colours cannot carry a whole interface on their own: text, borders,
    disabled states and success/danger all need values that are not in the set.
    So the brand colours stay exactly as given and everything else is *derived
-   from them* rather than borrowed from a generic grey ramp — the neutrals are
+   from them* rather than borrowed from a generic grey ramp; the neutrals are
    warm browns pulled toward cream, the semantics are a warm brick and a warm
    olive. Nothing here is a cold grey, which is what keeps the whole surface
    feeling like one palette instead of a blue app wearing a brown hat.
@@ -16,7 +16,7 @@
    Contrast decisions worth knowing:
      · Amber on cream is ~3:1. Fine for fills, icons and large type; never for
        body text. So amber is a *background*, and the text on it is espresso.
-     · Espresso on amber is 5.3:1 — passes AA, and reads warmer and more
+     · Espresso on amber is 5.3:1; passes AA, and reads warmer and more
        deliberate than the usual white-on-orange.
      · Cinnamon and clove are dark enough to take cream text (5.7:1).
    ========================================================================== */
@@ -28,20 +28,34 @@
   --chai-cinnamon: #8d5a2b;
   --chai-clove: #825e34;
 
-  /* ---- Warm neutrals, derived ---- */
-  --paper: #fffdf5;
-  --paper-raised: #fffefa;
-  --paper-sunken: #f7f2df;
-  --paper-tint: #f2ead2;
+  /* ---- Surfaces: white, with the warmth left in the ink and the accents ----
+     The first pass ran cream all the way up (#fffdf5 page, #f2ead2 tints) and
+     the whole surface read yellow. The brand colours are what should carry the
+     warmth; the paper underneath them is paper. So the ground is a near-white
+     with a single degree of warmth left in it, cards are plain white, and the
+     borders moved off cream onto a warm grey that does not go green next to
+     amber. Text, accents, semantics and the chart ramp are untouched, and every
+     one of them holds or improves its contrast against white:
+       ink 17.1:1 · ink-muted 6.4:1 · amber 3.1:1 · danger 6.5:1 */
+  --paper: #fcfcfa;
+  --paper-raised: #ffffff;
+  --paper-sunken: #f4f4f1;
+  --paper-tint: #ededea;
 
   --ink: #241a10;
   --ink-soft: #4a3a27;
   --ink-muted: #6e5c44;
   --ink-faint: #9a876c;
 
-  --line: #e6dcbe;
-  --line-strong: #d6c79f;
-  --line-hairline: #efe7cd;
+  --line: #e6e4de;
+  --line-strong: #d2cfc7;
+  --line-hairline: #efeeea;
+
+  /* The scrollbar thumb is its own value, not a borrowed hairline. A border
+     only has to be found once you look for it; a thumb has to say "there is
+     more below" from across the room. 2.3:1 at rest, 3.4:1 under the pointer. */
+  --scroll-thumb: #aea89a;
+  --scroll-thumb-hover: #9a876c;
 
   /* ---- Semantics, kept in the same warm family ---- */
   --ok: #4d7a35;
@@ -96,12 +110,18 @@
 }
 
 /* -----------------------------------------------------------------------------
+   Light is the default, and it is the default *here*, not only in the script
+   that stamps the root. "Match system" is a stamped `data-theme="system"`
+   rather than the absence of a stamp, which is what lets the block below be
+   opt-in: a page that stamps nothing at all, because JavaScript is off or the
+   inline script has not run yet, gets light rather than inheriting the OS.
+
    Dark: espresso rather than charcoal. The amber is lifted slightly so it keeps
    its contrast against a dark ground; the other three brand colours darken
    naturally into the background and are used as accents, not surfaces.
    -------------------------------------------------------------------------- */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root[data-theme="system"] {
     --paper: #16100a;
     --paper-raised: #1e170e;
     --paper-sunken: #120d07;
@@ -115,6 +135,9 @@
     --line: #33291a;
     --line-strong: #473921;
     --line-hairline: #261e12;
+
+    --scroll-thumb: #57493a;
+    --scroll-thumb-hover: #7d6e57;
 
     --ok: #8fbe6d;
     --ok-bg: #1d2915;
@@ -144,6 +167,21 @@
   }
 }
 
+/* Native widgets follow the theme too. Without this a dark OS renders selects,
+   date pickers and the UA scrollbar dark on top of a white page, which looks
+   like a rendering bug rather than a choice. */
+:root {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+  }
+}
+
 /* Explicit choice always wins over the OS preference, in both directions. */
 :root[data-theme="dark"] {
   --paper: #16100a;
@@ -159,6 +197,9 @@
   --line: #33291a;
   --line-strong: #473921;
   --line-hairline: #261e12;
+
+  --scroll-thumb: #57493a;
+  --scroll-thumb-hover: #7d6e57;
 
   --ok: #8fbe6d;
   --ok-bg: #1d2915;

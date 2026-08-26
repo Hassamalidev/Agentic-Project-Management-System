@@ -1,7 +1,7 @@
 /**
  * The landing page.
  *
- * Previously this slot held the permission inspector — useful, but a debugging
+ * Previously this slot held the permission inspector, useful, but a debugging
  * view is a strange first screen for a delivery tool. It moved to /access, and
  * this answers the question someone actually opens the app with: what is on me
  * right now, and what is overdue or blocked.
@@ -115,7 +115,7 @@ export default function MyWorkPage() {
         </div>
         <div className="card stat">
           <span className="stat-label">Story points</span>
-          <span className="stat-value">{mine.isLoading ? "…" : points || "—"}</span>
+          <span className="stat-value">{mine.isLoading ? "…" : points || "-"}</span>
           <span className="muted">estimated, still open</span>
         </div>
         <div className="card stat">

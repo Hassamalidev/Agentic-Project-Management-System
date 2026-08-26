@@ -8,7 +8,7 @@ production.
 
 ```
 Browser
-   │  (one origin — cookies are first-party)
+   │  (one origin, cookies are first-party)
    ▼
 Vercel  app.vercel.app
    ├── /            → static SPA build
@@ -21,7 +21,7 @@ Vercel  app.vercel.app
 ```
 
 The Vercel rewrite is load-bearing. Without it the browser talks to two origins,
-the refresh cookie becomes third-party, and it must be `SameSite=None` — at which
+the refresh cookie becomes third-party, and it must be `SameSite=None`, at which
 point Safari's ITP and Brave block it by default and a slice of users silently
 lose their session. The rewrite costs one edge hop (~20–40 ms) and buys
 first-party cookies plus no CORS preflight on every mutation.
@@ -42,7 +42,7 @@ Options, honestly ranked:
 3. Pay $7/month. This is the only clean fix.
 
 `/health/live` never touches the database, so a keep-alive pinger does not also
-keep Neon awake — point uptime monitors there, not at `/health/ready`.
+keep Neon awake; point uptime monitors there, not at `/health/ready`.
 
 ### Neon compute auto-suspends after ~5 minutes idle
 
@@ -63,14 +63,27 @@ sleeps.
 `audit_logs` is the table that grows fastest, and Phase 2a added delivery events
 to it (task moves, sprint transitions). It stores only changed fields, not whole
 rows, which is the main reason this is not already a problem. A retention policy
-— archive or delete entries older than N months — should land before the log
+(archive or delete entries older than N months) should land before the log
 outgrows the tier.
+
+### The Insights tab is the heaviest page on a cold stack
+
+`GET /projects/{id}/insights` runs about a dozen grouped aggregates in one
+request. That is deliberate, and far cheaper than a request per panel, but it
+still means the first Insights load after a quiet period pays the Render cold
+start *and* the Neon wake *and* twelve aggregates against a cold cache. Warm, it
+is unremarkable.
+
+Nothing needs doing about this today; if it ever does, the fix is a
+`sprint_snapshots` table written when a sprint completes, so velocity and
+burndown read rows instead of recomputing history. Not worth the write path
+until measurement says so.
 
 ### Render free tier: 512 MB RAM, shared CPU
 
 - `--workers 1`. A second worker roughly doubles the memory floor.
 - Argon2 at 19 MiB per hash rather than the 64 MiB default. Ten concurrent
-  logins at the default would be 640 MB — instant OOM.
+  logins at the default would be 640 MB, an instant OOM.
 
 ### No background workers, no cron
 
@@ -78,16 +91,16 @@ Render's free plan has neither. Consequences for later phases:
 
 | Feature | Status on free tier |
 |---|---|
-| Transactional email | Works — `BackgroundTask`, best-effort (Phase 1) |
+| Transactional email | Works, via `BackgroundTask`, best-effort (Phase 1) |
 | Notifications (Phase 2b) | **Needs an external trigger.** A GitHub Actions cron hitting an authenticated endpoint is the free option |
-| Sprint burndown (Phase 2b) | Compute on request from `sprints.committed_points` and task timestamps — no scheduled job needed |
+| Sprint burndown (Phase 2b) | Compute on request from `sprints.committed_points` and task timestamps, no scheduled job needed |
 | Materialised view refresh (Phase 4) | Same. Prefer indexed queries over materialised views until measurement says otherwise |
 
 ### Ephemeral filesystem
 
 Anything written to disk disappears on the next deploy, so attachments cannot
 use local disk. **Decided: Cloudflare R2** (10 GB free, no egress fees) with
-presigned uploads — the browser PUTs directly to R2 and the backend stores only
+presigned uploads; the browser PUTs directly to R2 and the backend stores only
 metadata, so file bytes never pass through the 512 MB instance. Implemented in
 Phase 2b.
 
@@ -115,7 +128,7 @@ session-level locks migrations need.
 
 **Row-level security on Neon.** Neon's default role is not a superuser but *is*
 the table owner, and `FORCE ROW LEVEL SECURITY` (set by the migration) does bind
-the owner — so RLS works with a single role. Startup will log
+the owner, so RLS works with a single role. Startup will log
 `rls_enforced role=<your role> tables=14`.
 
 For a stronger separation, create a reduced role in Neon's SQL editor:
@@ -143,16 +156,16 @@ the secrets, which are marked `sync: false` and must be filled in the dashboard:
 |---|---|
 | `DATABASE_URL` | Neon pooled URL with `+psycopg` |
 | `MIGRATION_DATABASE_URL` | Only if using a separate reduced role |
-| `EMAIL_BACKEND` | `brevo` or `resend` — `console` is refused in production |
+| `EMAIL_BACKEND` | `brevo` or `resend`; `console` is refused in production |
 | `BREVO_API_KEY` / `RESEND_API_KEY` | From the provider |
 | `EMAIL_FROM` | A verified sender address |
-| `FRONTEND_BASE_URL` | Your Vercel URL — this builds the links inside emails |
+| `FRONTEND_BASE_URL` | Your Vercel URL; this builds the links inside emails |
 | `CORS_ORIGINS` | Your Vercel URL (unused while the rewrite is in place, but correct to set) |
 
 `SECRET_KEY` is generated by Render and persists across deploys. **Rotating it
 invalidates every access token in circulation.**
 
-Migrations and seeding run in the start command, not at build — Render's build
+Migrations and seeding run in the start command, not at build; Render's build
 step has no database access. Seeding is idempotent.
 
 ### 3. Vercel
@@ -167,7 +180,7 @@ why.
 ### 4. Create the platform account
 
 Super Admin has no organization, so there is no organization context in which to
-authorize creating it — it cannot be done through the API. Run it against the
+authorize creating it; it cannot be done through the API. Run it against the
 production database from your machine:
 
 ```bash
@@ -182,7 +195,7 @@ Omitting `--password` prompts, which keeps it out of shell history.
 ## Local development
 
 ```bash
-# 1. Database (host port 5433 — 5432 is often taken by a local Postgres install)
+# 1. Database (host port 5433: 5432 is often taken by a local Postgres install)
 docker compose up -d db
 
 # 2. Backend
@@ -203,7 +216,7 @@ npm run dev            # http://localhost:5173
 ```
 
 Open http://localhost:5173 and register. `EMAIL_BACKEND=console` prints
-verification, reset and invite links to the backend's stdout — copy them from
+verification, reset and invite links to the backend's stdout; copy them from
 there.
 
 ### The demo organization
@@ -214,7 +227,7 @@ than reasoned about. Every account uses the password `demo-password-2026`;
 `admin@example.com`, `pm@example.com`, `dev@example.com`, `client@example.com`
 and `hr@example.com` each see a different application.
 
-It refuses to run if the demo organization already exists — pass `--reset` to
+It refuses to run if the demo organization already exists; pass `--reset` to
 delete and rebuild it. That deletion is scoped to the one organization the
 command created; the cascade takes its projects, tasks and users with it and
 touches nothing else.
@@ -232,9 +245,9 @@ psycopg interface error. Render runs Linux, so this is development-only.
 
 ```bash
 cd backend
-.venv/Scripts/python -m pytest tests/test_permissions.py -q     # 31 unit tests
+.venv/Scripts/python -m pytest tests/ -q                        # 96 unit tests
 .venv/Scripts/python tests/smoke_e2e.py --base-url http://127.0.0.1:8010 \
-    --log /path/to/server.log                                   # 74 live checks
+    --log /path/to/server.log                                   # 90 live checks
 ```
 
 The smoke test reads verification and invite tokens out of the server log, so
@@ -248,7 +261,7 @@ node e2e/ui-flow.mjs ./shots /path/to/server.log
 ```
 
 It registers, invites a developer, signs in as both, and screenshots each role's
-view — including a Developer being refused at `/audit`.
+view, including a Developer being refused at `/audit`.
 
 ---
 
@@ -257,7 +270,7 @@ view — including a Developer being refused at `/audit`.
 | Path | Touches DB | Use for |
 |---|---|---|
 | `/health/live` | No | Uptime monitors, Render health check, keep-alive pings |
-| `/health/ready` | Yes | Deploy verification. Reports DB latency — and **wakes a suspended Neon compute**, so poll it sparingly |
+| `/health/ready` | Yes | Deploy verification. Reports DB latency, and **wakes a suspended Neon compute**, so poll it sparingly |
 | `/health` | No | Alias for `/health/live` |
 
 ---
@@ -266,7 +279,7 @@ view — including a Developer being refused at `/audit`.
 
 - **Logs.** `LOG_JSON=true` in production; Render captures stdout. Every line
   carries a `request_id`, echoed to clients in the `X-Request-ID` header and in
-  every error body — a user reporting "it failed" can hand over one string that
+  every error body; a user reporting "it failed" can hand over one string that
   finds the exact request.
 - **`/docs` is disabled in production** (`docs_url=None` when
   `ENVIRONMENT=production`). `/openapi.json` stays available.

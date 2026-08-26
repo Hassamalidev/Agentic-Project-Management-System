@@ -1,7 +1,7 @@
 """The only colours the application assigns.
 
-Anywhere the system picks a colour on someone's behalf — a project, a board
-column, an epic, a label — it picks from here.
+Anywhere the system picks a colour on someone's behalf (a project, a board
+column, an epic, a label), it picks from here.
 
 The first pass seeded whatever looked reasonable in isolation: a Tailwind blue
 for projects, a purple for epics, a red/purple/orange trio for labels. Each was

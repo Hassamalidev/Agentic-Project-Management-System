@@ -13,7 +13,7 @@ from app.services.email.base import EmailMessage, EmailSender
 
 log = structlog.get_logger(__name__)
 
-__all__ = ["EmailMessage", "EmailSender", "get_email_sender", "send_email"]
+__all__ = ["EmailMessage", "EmailSender", "get_email_sender", "reset_link", "send_email"]
 
 
 @lru_cache
@@ -43,6 +43,16 @@ async def send_email(message: EmailMessage) -> bool:
 # ---------------------------------------------------------------------------
 def _link(path: str, token: str) -> str:
     return f"{settings.frontend_base_url.rstrip('/')}{path}?token={quote(token)}"
+
+
+def reset_link(token: str) -> str:
+    """The reset URL on its own, built exactly as the email builds it.
+
+    Exists so the development-only branch in ``/auth/forgot-password`` cannot
+    drift from the link that is actually mailed: one formatter, one base URL,
+    one place to change when either moves.
+    """
+    return _link("/reset-password", token)
 
 
 # Email clients strip <style> blocks, so everything has to be inline. Pulling

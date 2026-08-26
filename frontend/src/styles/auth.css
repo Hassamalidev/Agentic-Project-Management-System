@@ -2,7 +2,7 @@
    Sign-in and registration
    =============================================================================
    A two-panel layout: a warm editorial panel that says what the product does,
-   and a plain form. The panel collapses away below 940px rather than stacking —
+   and a plain form. The panel collapses away below 940px rather than stacking:
    on a phone the only thing worth showing is the form.
    ========================================================================== */
 
@@ -319,4 +319,17 @@
   .demo-summary {
     display: none;
   }
+}
+
+/* The development-only reset link. Block, so it cannot run into the sentence
+   above it, and monospaced, so it reads as the debugging artefact it is rather
+   than as a call to action competing with the form. */
+.dev-link {
+  display: block;
+  margin-top: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: break-all;
 }

@@ -538,6 +538,69 @@ def run(base_url: str) -> int:
     r = dev.post(f"/projects/{pid}/states", {"name": "Sneaky", "category": "todo"})
     check("developer BLOCKED from reconfiguring the board", r.status_code == 403, code_of(r))
 
+    # -- 8b. Insights ------------------------------------------------------
+    section("8b. Insights roll-ups agree with the board")
+    r = pm.get(f"/projects/{pid}/insights")
+    check("insights fetched", r.status_code == 200, r.text[:160])
+    insights = r.json() if r.status_code == 200 else {}
+
+    board = pm.get(f"/projects/{pid}/board").json()
+    board_cards = board["total_tasks"]
+    check(
+        "total matches the board, so the two views cannot disagree",
+        insights.get("summary", {}).get("total_tasks") == board_cards,
+        f"insights {insights.get('summary', {}).get('total_tasks')} vs board {board_cards}",
+    )
+    check(
+        "the three state categories always come back, in order",
+        [c["category"] for c in insights.get("by_category", [])]
+        == ["todo", "in_progress", "done"],
+        str([c["category"] for c in insights.get("by_category", [])]),
+    )
+    check(
+        "column breakdown keeps empty columns",
+        len(insights.get("by_state", [])) == len(board["columns"]),
+        f"{len(insights.get('by_state', []))} states",
+    )
+    check(
+        "category counts sum to the total",
+        sum(c["task_count"] for c in insights.get("by_category", []))
+        == insights.get("summary", {}).get("total_tasks"),
+    )
+    check(
+        "the trend window is fully populated, zero weeks included",
+        len(insights.get("trend", [])) == 12,
+        f"{len(insights.get('trend', []))} weeks",
+    )
+    check(
+        "the activity window is fully populated, quiet days included",
+        len(insights.get("activity", [])) == 91,
+        f"{len(insights.get('activity', []))} days",
+    )
+
+    # A Developer holds task:list at PROJECT scope, so they see the same
+    # roll-up as the PM. Hiding a developer's own burndown behind a reporting
+    # permission would be theatre - the rows are one board request away.
+    r = dev.get(f"/projects/{pid}/insights")
+    check("developer can read insights for their own project", r.status_code == 200, code_of(r))
+    check(
+        "and gets the same totals as the PM, because the scope is the same",
+        r.status_code == 200
+        and r.json()["summary"]["total_tasks"] == insights["summary"]["total_tasks"],
+    )
+
+    r = pm.get(f"/projects/{pid}/insights", params={"sprint_id": sprints[1]["id"]})
+    check("insights accept a sprint filter", r.status_code == 200, code_of(r))
+    check(
+        "the filter genuinely narrows the breakdowns",
+        r.status_code == 200
+        and r.json()["summary"]["total_tasks"] <= insights["summary"]["total_tasks"],
+    )
+    check(
+        "but never the history window - a 12-week trend is not sprint-scoped",
+        r.status_code == 200 and len(r.json()["trend"]) == 12,
+    )
+
     # -- 9. Tenant isolation ----------------------------------------------
     section("9. Tenant isolation on delivery data")
     r = other.get("/projects")

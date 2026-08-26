@@ -1,5 +1,5 @@
 /* =============================================================================
-   Typefaces — self-hosted
+   Typefaces: self-hosted
    =============================================================================
    These were loaded from the Google Fonts CDN in the first pass. That turned
    out to be a real availability bug rather than a preference: a stylesheet in
@@ -9,7 +9,7 @@
    rendered to fall back *in*.
 
    Serving the files from our own origin removes the third-party request
-   entirely — nothing to be slow, nothing to be blocked, no data leaving to a
+   entirely: nothing to be slow, nothing to be blocked, no data leaving to a
    third party on page load, and one less thing between a cold Render instance
    and a first paint.
 
@@ -24,7 +24,7 @@
    size, for an effect nobody would notice in a project board. */
 @import "@fontsource-variable/fraunces/opsz.css";
 
-/* Interface. Three weights, no italics — nothing in this product sets italic
+/* Interface. Three weights, no italics; nothing in this product sets italic
    type, and shipping faces that never render is just payload. */
 @import "@fontsource/instrument-sans/latin-400.css";
 @import "@fontsource/instrument-sans/latin-500.css";

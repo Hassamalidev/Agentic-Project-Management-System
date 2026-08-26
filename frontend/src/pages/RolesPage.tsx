@@ -120,7 +120,7 @@ export default function RolesPage() {
                             const scope = row.scopes_by_role[slug];
                             return (
                               <td key={slug}>
-                                {scope ? <ScopeBadge scope={scope} /> : <span className="dash">—</span>}
+                                {scope ? <ScopeBadge scope={scope} /> : <span className="dash">-</span>}
                               </td>
                             );
                           })}

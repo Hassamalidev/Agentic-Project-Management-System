@@ -4,23 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fffdf5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#fcfcfa" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#16100a" media="(prefers-color-scheme: dark)" />
     <title>Project Manager</title>
 
 
     <script>
-      // Applied before first paint so a dark-mode reload never flashes cream.
+      // Applied before first paint, so a reload never flashes the wrong ground.
       // Mirrors the logic in ThemeToggle; kept inline because a module import
       // would already be too late.
+      //
+      // Light is the default, not "match system". A first-time visitor on a
+      // dark OS was landing on the dark theme without ever choosing it, which
+      // is a decision the product should make rather than inherit. "Match
+      // system" is still one press away in the toggle, and once anything is
+      // stored that choice wins here.
       (function () {
         try {
-          var t = localStorage.getItem("pm.theme");
-          if (t === "light" || t === "dark") {
-            document.documentElement.setAttribute("data-theme", t);
-          }
+          var t = localStorage.getItem("pm.theme.v2");
+          var valid = t === "light" || t === "dark" || t === "system";
+          document.documentElement.setAttribute("data-theme", valid ? t : "light");
         } catch (e) {
-          /* private window or site data blocked; fall back to the OS setting */
+          /* private window or site data blocked; light is the default anyway */
+          document.documentElement.setAttribute("data-theme", "light");
         }
       })();
     </script>
