@@ -192,18 +192,31 @@ def get_settings() -> Settings:
     try:
         return Settings()  # type: ignore[call-arg]
     except ValidationError as exc:
-        missing = [
-            str(err["loc"][0])
-            for err in exc.errors()
-            if err["type"] == "missing" and err.get("loc")
-        ]
-        if not missing:
+        parts = ["", "Configuration error: this application cannot start.", ""]
+
+        for err in exc.errors():
+            if not err.get("loc"):
+                continue
+            name = str(err["loc"][0])
+            if err["type"] == "missing":
+                parts.append(
+                    _MISSING_HELP.get(name, f"{name.upper()} is required and was not set.")
+                )
+            else:
+                # Set, but unusable. Report what was wrong with it rather than
+                # the "is required" text, which would send someone looking for a
+                # variable that is sitting right there in their dashboard. The
+                # value itself is never echoed: these are secrets.
+                parts.append(f"{name.upper()} was set, but is not valid: {err['msg']}.")
+                extra = _MISSING_HELP.get(name)
+                if extra:
+                    parts.append("")
+                    parts.append(extra)
+            parts.append("")
+
+        if len(parts) == 3:  # nothing recognisable to explain
             raise
 
-        parts = ["", "Configuration error: this application cannot start.", ""]
-        for name in missing:
-            parts.append(_MISSING_HELP.get(name, f"{name.upper()} is required and was not set."))
-            parts.append("")
         parts.append("The full list is in docs/004-deployment.md.")
         # SystemExit rather than a re-raise, so the deploy log ends with the
         # explanation instead of with a traceback.
