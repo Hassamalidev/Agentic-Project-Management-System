@@ -99,6 +99,30 @@ class Settings(BaseSettings):
     resend_api_key: str | None = None
     brevo_api_key: str | None = None
 
+    @field_validator("database_url", "migration_database_url", mode="after")
+    @classmethod
+    def _require_psycopg3(cls, v: str | None) -> str | None:
+        """Reject a URL that names, or falls back to, psycopg2.
+
+        This project installs psycopg 3, whose SQLAlchemy dialect is `psycopg`.
+        A bare `postgresql://` silently means `+psycopg2`, and Neon's own copy
+        button gives you exactly that, so the mistake is easy and the symptom is
+        `ModuleNotFoundError: No module named 'psycopg2'` thrown from deep inside
+        SQLAlchemy's dialect loader, which names neither the setting nor the fix.
+        """
+        if v is None:
+            return v
+        if v.startswith("postgresql+psycopg://"):
+            return v
+        if v.startswith(("postgresql://", "postgres://", "postgresql+psycopg2://")):
+            scheme = v.split("://", 1)[0]
+            raise ValueError(
+                f"'{scheme}://' selects psycopg2, which this project does not install. "
+                "Use 'postgresql+psycopg://' (psycopg 3). Neon's copy button gives you "
+                "a bare 'postgresql://', so the driver has to be inserted by hand."
+            )
+        return v
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, v: object) -> object:
