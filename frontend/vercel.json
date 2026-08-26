@@ -5,12 +5,10 @@
   "framework": "vite",
   "rewrites": [
     {
-      "comment": "Proxy the API through this origin so the refresh cookie stays first-party. Replace the destination host with your Render service URL.",
       "source": "/api/:path*",
       "destination": "https://agentic-project-management-system.onrender.com/api/:path*"
     },
     {
-      "comment": "SPA fallback: every other path is client-side routed.",
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
@@ -19,9 +17,18 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "X-Frame-Options", "value": "DENY" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
       ]
     }
   ]

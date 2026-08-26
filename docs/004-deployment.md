@@ -228,10 +228,27 @@ step has no database access. Seeding is idempotent.
 
 New Project → point at the repo → root directory `frontend`. It detects Vite.
 
-**Edit `vercel.json` first** and replace `REPLACE-ME.onrender.com` with your
-actual Render hostname. Getting this wrong is the most likely deployment failure:
-the SPA loads, every API call 404s, and nothing in the browser console explains
-why.
+**No environment variables.** Nothing under `frontend/src` reads
+`import.meta.env`; the API base is the relative literal `/api/v1`, and the built
+bundle contains no backend hostname at all. There is no `VITE_API_URL` to set,
+and setting one has no effect. The single `VITE_BACKEND_ORIGIN` in
+`vite.config.ts` configures `server.proxy`, which is the dev server, so it is a
+no-op under `vite build` too.
+
+**Edit `vercel.json` first** and put your Render hostname in the rewrite
+destination. Getting this wrong is the most likely deployment failure: the SPA
+loads, every API call 404s, and nothing in the browser console explains why.
+
+That rewrite is why there is no API URL variable. It keeps the browser on one
+origin, so the refresh cookie stays first-party; point the SPA straight at Render
+and the cookie needs `SameSite=None`, which Safari and Brave drop by default.
+The host is committed rather than configured because Vercel does not interpolate
+environment variables into `vercel.json`.
+
+**Do not put comments in `vercel.json`.** JSON has no comment syntax, and Vercel
+validates the file against a closed schema: a `comment` key on a rewrite is
+rejected outright with `rewrites[0] should NOT have additional property
+comment`, and the deployment refuses to build. Explanations belong here.
 
 ### 4. Create the platform account
 
